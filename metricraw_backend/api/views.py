@@ -1,15 +1,83 @@
 from django.contrib.auth.models import User
+from django.conf import settings
 from django.db import transaction
 from django.shortcuts import get_object_or_404
+from django.utils.text import slugify
 from rest_framework import generics,status
 from rest_framework.permissions import AllowAny,IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework_simplejwt.tokens import RefreshToken
+from google.auth.transport import requests as google_requests
+from google.oauth2 import id_token
+import requests
+import secrets
+import google.auth.exceptions
 from .models import *
 from .serializers import *
 from .services import generate_plan,ai_reply
+import logging
+
+logger = logging.getLogger(__name__)
 
 class RegisterView(generics.CreateAPIView): queryset=User.objects.all(); serializer_class=RegisterSerializer; permission_classes=[AllowAny]
+
+class GoogleLoginView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        credential = request.data.get('credential')
+        client_id = getattr(settings, 'GOOGLE_CLIENT_ID', '')
+        if not client_id:
+            return Response({'detail': 'Google sign-in is not configured on the server.'}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        if not isinstance(credential, str) or not credential:
+            return Response({'detail': 'A Google credential is required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            claims = id_token.verify_oauth2_token(
+                credential,
+                google_requests.Request(),
+                client_id,
+                clock_skew_in_seconds=120,
+            )
+        except ValueError as error:
+            logger.warning('Google ID token rejected: %s', error)
+            return Response(
+                {'detail': 'Google rejected this credential. Confirm both servers use the same Web client ID, restart them, and try again.'},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+        except (google.auth.exceptions.GoogleAuthError, requests.RequestException):
+            logger.exception('Google ID token verification service failed')
+            return Response(
+                {'detail': 'Google verification is temporarily unavailable. Please try again.'},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        email_claim = claims.get('email')
+        email = email_claim.strip() if isinstance(email_claim, str) else ''
+        if not email or claims.get('email_verified') is not True:
+            return Response({'detail': 'Use a Google account with a verified email address.'}, status=status.HTTP_401_UNAUTHORIZED)
+
+        with transaction.atomic():
+            user = User.objects.filter(email__iexact=email).first()
+            if user is not None and not user.is_active:
+                return Response({'detail': 'This account is inactive. Contact support for help.'}, status=status.HTTP_403_FORBIDDEN)
+            if user is None:
+                username_base = slugify(email.split('@', 1)[0])[:120] or 'google-user'
+                username = f'{username_base}-{secrets.token_hex(4)}'
+                while User.objects.filter(username=username).exists():
+                    username = f'{username_base}-{secrets.token_hex(4)}'
+                user = User.objects.create_user(
+                    username=username,
+                    email=email,
+                    first_name=claims.get('given_name', '')[:150],
+                    last_name=claims.get('family_name', '')[:150],
+                )
+            Profile.objects.get_or_create(user=user)
+            refresh = RefreshToken.for_user(user)
+
+        return Response({'access': str(refresh.access_token), 'refresh': str(refresh)})
+
 class ProfileView(generics.RetrieveUpdateAPIView): serializer_class=ProfileSerializer; permission_classes=[IsAuthenticated]
 
 def get_profile(user): return Profile.objects.get_or_create(user=user)[0]
@@ -44,21 +112,36 @@ class GenerateWorkout(APIView):
         goal_type = request.data.get('goal')
         days = int(request.data.get('days_per_week', 4))
         mins = int(request.data.get('session_minutes', 60))
+        location = request.data.get('training_location', 'home')
+        if location not in dict(Goal.LOCATIONS):
+            return Response({'training_location':'Choose home or gym.'},status=status.HTTP_400_BAD_REQUEST)
         if goal_id:
             goal = get_object_or_404(Goal, id=goal_id, user=request.user)
+            goal.training_location=location
+            goal.days_per_week=days
+            goal.session_minutes=mins
+            goal.save(update_fields=['training_location','days_per_week','session_minutes'])
         elif goal_type:
             if goal_type not in dict(Goal.GOALS):
                 goal_type = 'general_fitness'
             Goal.objects.filter(user=request.user).update(active=False)
-            goal = Goal.objects.create(user=request.user, goal=goal_type, days_per_week=days, session_minutes=mins, active=True)
+            goal = Goal.objects.create(user=request.user, goal=goal_type, training_location=location, days_per_week=days, session_minutes=mins, active=True)
         else:
             goal = Goal.objects.filter(user=request.user, active=True).first()
             if not goal:
-                goal = Goal.objects.create(user=request.user, goal='general_fitness', days_per_week=days, session_minutes=mins, active=True)
+                goal = Goal.objects.create(user=request.user, goal='general_fitness', training_location=location, days_per_week=days, session_minutes=mins, active=True)
+            else:
+                goal.training_location=location
+                goal.days_per_week=days
+                goal.session_minutes=mins
+                goal.save(update_fields=['training_location','days_per_week','session_minutes'])
         return Response(WorkoutSerializer(generate_plan(request.user,goal)).data,status=201)
 class HistoryListCreate(generics.ListCreateAPIView):
     serializer_class=HistorySerializer; permission_classes=[IsAuthenticated]
-    def get_queryset(self): return WorkoutHistory.objects.filter(user=self.request.user)
+    def get_queryset(self):
+        qs=WorkoutHistory.objects.filter(user=self.request.user).prefetch_related('set_results__workout_exercise__exercise').order_by('-completed_at')
+        day=self.request.query_params.get('workout_day')
+        return qs.filter(workout_day_id=day) if day else qs
     def perform_create(self,s): s.save(user=self.request.user)
 class ProgressListCreate(generics.ListCreateAPIView):
     serializer_class=ProgressSerializer; permission_classes=[IsAuthenticated]

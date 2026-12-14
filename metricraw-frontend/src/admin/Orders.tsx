@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api'
-import { errText, fmtDate, money, num, rows } from '../dashboard/util'
+import { errText, fmtDate, num, rows } from '../dashboard/util'
+import { money } from './format'
 import { payLabel } from '../store/helpers'
 import { downloadCsv } from './csv'
 import DataTable from './DataTable'

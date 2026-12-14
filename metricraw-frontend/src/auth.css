@@ -44,6 +44,13 @@ body{margin:0;background:#E4EEF8}
 .au-btn:disabled{opacity:.65;cursor:wait}
 .au-alt{margin-top:26px;text-align:center;font-size:15px;color:#4A6078}
 .au-alt a{color:#0E5AA7;font-weight:500}
+.au-google-wrap{display:flex;justify-content:center;margin:22px 0 0;min-height:48px}
+.au-google{position:relative;isolation:isolate;display:flex;align-items:center;justify-content:center;width:48px;height:48px;min-width:48px;min-height:48px;flex:0 0 48px;opacity:0;transition:opacity .18s ease}
+.au-google.ready{opacity:1}
+.au-google::after{content:'';position:absolute;z-index:2;top:50%;left:50%;width:22px;height:22px;transform:translate(-50%,-50%);background:url('./assets/google-g.svg') center/contain no-repeat;pointer-events:none}
+.au-google-note{margin:8px 0 0;color:#6a747c;font-size:12px;text-align:center}
+.au-divider{display:flex;align-items:center;gap:12px;margin:18px 0 22px;color:#71808e;font-size:11px;letter-spacing:1px;text-transform:uppercase;white-space:nowrap}
+.au-divider::before,.au-divider::after{content:'';height:1px;flex:1;background:rgba(11,31,54,.14)}
 
 @keyframes au-kb{from{transform:scale(1)}to{transform:scale(1.12)}}
 @keyframes au-up{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:none}}

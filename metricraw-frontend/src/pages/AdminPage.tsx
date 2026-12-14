@@ -116,6 +116,25 @@ function AdminShell() {
     const t = setInterval(() => { if (!document.hidden) void refresh(true) }, 30000)
     return () => clearInterval(t)
   }, [live, state, tab, refresh])
+  // Keep overview counts in sync with workout logs, orders, and other successful app changes.
+  useEffect(() => {
+    if (state !== 'ok') return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const refreshVisible = () => { if (!document.hidden) void refresh(true) }
+    const onDataChanged = () => {
+      if (timer) clearTimeout(timer)
+      timer = setTimeout(() => void refresh(true), 200)
+    }
+    window.addEventListener('metricraw:data-changed', onDataChanged)
+    window.addEventListener('focus', refreshVisible)
+    document.addEventListener('visibilitychange', refreshVisible)
+    return () => {
+      if (timer) clearTimeout(timer)
+      window.removeEventListener('metricraw:data-changed', onDataChanged)
+      window.removeEventListener('focus', refreshVisible)
+      document.removeEventListener('visibilitychange', refreshVisible)
+    }
+  }, [state, refresh])
   useEffect(() => {
     if (tab === 'overview' && prevTab.current !== 'overview' && state === 'ok') void refresh(true)
     prevTab.current = tab
@@ -206,37 +225,54 @@ function AdminShell() {
 
   return (
     <div className="adm">
-      <header className={`adm-bar${stuck ? ' stuck' : ''}`}>
-        <Link to="/" className="adm-logo" aria-label="MetricRaw home"><LogoMark /><span>Metric<em>Raw</em></span></Link>
-        <span className="adm-pill">Admin</span>
-        <nav className="adm-tabs" role="tablist" aria-label="Admin sections" onKeyDown={onTabsKey}>
-          <i className="adm-ind" style={{ transform: `translateX(${ind.left}px)`, width: ind.width }} />
-          {TABS.map((t) => (
-            <button key={t.id} role="tab" aria-selected={tab === t.id} tabIndex={tab === t.id ? 0 : -1} ref={(el) => { els.current[t.id] = el }}
-              className={`adm-tab${tab === t.id ? ' on' : ''}`} onClick={() => setTab(t.id)}>{t.label}</button>
-          ))}
-        </nav>
-        <div className="adm-right">
-          <button className="adm-link adm-kbd" onClick={() => setPalette(true)} aria-label="Quick jump (Ctrl K)">Search <kbd>Ctrl K</kbd></button>
-          <Link className="adm-link" to="/dashboard">← Dashboard</Link>
-          <button className="adm-link" onClick={logout}>Log out</button>
+      <div className="adm-shell">
+        <aside className="adm-sidebar">
+          <Link to="/" className="adm-logo" aria-label="MetricRaw home"><LogoMark /><span>Metric<em>Raw</em></span></Link>
+          <span className="adm-side-label">Admin workspace</span>
+          <nav className="adm-tabs" role="tablist" aria-label="Admin sections" onKeyDown={onTabsKey}>
+            <i className="adm-ind" style={{ transform: `translateY(${ind.left}px)`, height: ind.width }} />
+            {TABS.map((t, i) => (
+              <button key={t.id} role="tab" aria-selected={tab === t.id} tabIndex={tab === t.id ? 0 : -1} ref={(el) => { els.current[t.id] = el }}
+                className={`adm-tab${tab === t.id ? ' on' : ''}`} onClick={() => setTab(t.id)}>
+                <span className="adm-tab-icon" aria-hidden="true">{['▦', '♙', '▣', '◈', '✓', '▤'][i]}</span>{t.label}
+              </button>
+            ))}
+          </nav>
+          <div className="adm-sidebar-bottom">
+            <Link className="adm-link adm-dashboard-link" to="/dashboard">
+              <span className="adm-side-action-icon" aria-hidden="true">⌂</span>
+              <span>Fitness dashboard</span>
+              <span className="adm-side-action-arrow" aria-hidden="true">→</span>
+            </Link>
+            <button className="adm-link adm-logout" onClick={logout}>
+              <span className="adm-logout-icon" aria-hidden="true">↪</span>
+              <span>Log out</span>
+              <span className="adm-logout-arrow" aria-hidden="true">→</span>
+            </button>
+          </div>
+        </aside>
+
+        <div className="adm-workspace">
+          <header className={`adm-bar${stuck ? ' stuck' : ''}`}>
+            <div className="adm-heading"><h1>{tab === 'overview' ? 'Dashboard' : TABS.find((t) => t.id === tab)?.label}</h1><p>Welcome, {me?.username}</p></div>
+            <div className="adm-right">
+              <button className="adm-link adm-kbd" onClick={() => setPalette(true)} aria-label="Quick jump (Ctrl K)">⌕ <span>Search users, orders, or products…</span> <kbd>Ctrl K</kbd></button>
+              <button className="adm-link adm-notify" onClick={() => void refresh()} aria-label="Refresh dashboard">♧</button>
+              <span className="adm-user" title={me?.username}>{me?.username?.slice(0, 1).toUpperCase() || 'A'}</span>
+            </div>
+          </header>
+
+          <main className="adm-main" key={tab}>
+            {tab === 'overview' && stats && <Overview s={stats} go={go} onRefresh={() => refresh()} updated={updated} live={live} onLive={toggleLive} />}
+            {tab === 'users' && me && <Users meId={me.id} intent={intent} />}
+            {tab === 'products' && <Crud id="products" title="Products" noun="product" endpoint="/api/admin/products/" columns={PRODUCT_COLS} relations={PRODUCT_RELATIONS} inline={INLINE} quick={PRODUCT_QUICK} intent={intent} />}
+            {tab === 'categories' && <Crud id="categories" title="Categories" noun="category" endpoint="/api/admin/categories/" intent={intent} />}
+            {tab === 'exercises' && <Crud id="exercises" title="Exercises" noun="exercise" endpoint="/api/admin/exercises/" quick={ACTIVE_QUICK} intent={intent} />}
+            {tab === 'orders' && <Orders intent={intent} />}
+            <p className="adm-foot">Shortcuts: <kbd>Ctrl K</kbd> quick jump · <kbd>/</kbd> search · <kbd>N</kbd> add new · <kbd>Esc</kbd> close · <button className="adm-foot-link" onClick={() => setHelp(true)}><kbd>?</kbd> all shortcuts</button></p>
+          </main>
         </div>
-      </header>
-
-      <section className="adm-hero">
-        <h1>Admin Console</h1>
-        <p>Signed in as <b>{me?.username}</b> · superuser</p>
-      </section>
-
-      <main className="adm-main" key={tab}>
-        {tab === 'overview' && stats && <Overview s={stats} go={go} onRefresh={() => refresh()} updated={updated} live={live} onLive={toggleLive} />}
-        {tab === 'users' && me && <Users meId={me.id} intent={intent} />}
-        {tab === 'products' && <Crud id="products" title="Products" noun="product" endpoint="/api/admin/products/" columns={PRODUCT_COLS} relations={PRODUCT_RELATIONS} inline={INLINE} quick={PRODUCT_QUICK} intent={intent} />}
-        {tab === 'categories' && <Crud id="categories" title="Categories" noun="category" endpoint="/api/admin/categories/" intent={intent} />}
-        {tab === 'exercises' && <Crud id="exercises" title="Exercises" noun="exercise" endpoint="/api/admin/exercises/" quick={ACTIVE_QUICK} intent={intent} />}
-        {tab === 'orders' && <Orders intent={intent} />}
-        <p className="adm-foot">Shortcuts: <kbd>Ctrl K</kbd> quick jump · <kbd>/</kbd> search · <kbd>N</kbd> add new · <kbd>Esc</kbd> close · <button className="adm-foot-link" onClick={() => setHelp(true)}><kbd>?</kbd> all shortcuts</button></p>
-      </main>
+      </div>
 
       <Palette open={palette} onClose={() => setPalette(false)} items={cmds} extra={records} placeholder="Jump to a page, action or any record…" />
       {help && <Shortcuts onClose={() => setHelp(false)} />}

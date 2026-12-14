@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ApiError, login, register } from '../api'
+import { ApiError, googleLogin, login, register } from '../api'
 import type { FieldErrors } from '../api'
 import { setTokens } from '../auth'
 import LogoMark from '../components/Logo'
+import GoogleSignInButton from '../components/GoogleSignInButton'
 import '../auth.css'
 
 const empty = {
@@ -80,6 +81,20 @@ export default function Register() {
     }
   }
 
+  async function onGoogleCredential(credential: string) {
+    setError('')
+    setLoading(true)
+    try {
+      const tokens = await googleLogin(credential)
+      setTokens(tokens.access, tokens.refresh)
+      navigate('/dashboard')
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Google sign-up failed. Please try again.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
   return (
     <div className="au">
       <aside className="au-side">
@@ -113,6 +128,8 @@ export default function Register() {
           <button className="au-btn" type="submit" disabled={loading}>
             {loading ? 'Creating account…' : 'Create account'}
           </button>
+          <div className="au-divider"><span>or continue with</span></div>
+          <GoogleSignInButton mode="signup" onCredential={onGoogleCredential} />
           <p className="au-alt">Already have an account? <Link to="/login">Log in</Link></p>
         </form>
       </main>

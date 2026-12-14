@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { KeyboardEvent as RKeyEvent } from 'react'
+import type { KeyboardEvent as RKeyEvent, ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ApiError, api } from '../api'
 import { clearTokens, getAccess } from '../auth'
@@ -24,13 +24,26 @@ const TABS = [
   { id: 'coach', label: 'AI Coach', h1: ['Ask Anything.', 'Train Smarter.'] },
   { id: 'profile', label: 'Profile', h1: ['Your Profile.', 'Your Goals.'] },
 ] as const
-// Profile has no tab pill: it opens from the account menu or quick jump.
-const VISIBLE = TABS.filter((t) => t.id !== 'profile')
+const VISIBLE = TABS
 type TabId = (typeof TABS)[number]['id']
 type List<T> = T[] | { results: T[] }
 type Sess = { plan: Plan; day: PlanDay } | null
 type Raw = Record<string, unknown>
-type Me = { username: string; is_superuser: boolean }
+type Me = { username: string; first_name?: string; last_name?: string; is_superuser: boolean }
+
+function TabIcon({ id }: { id: string }) {
+  const paths: Record<string, ReactNode> = {
+    overview: <><rect x="3.5" y="3.5" width="7" height="7" rx="1.5" /><rect x="13.5" y="3.5" width="7" height="7" rx="1.5" /><rect x="3.5" y="13.5" width="7" height="7" rx="1.5" /><rect x="13.5" y="13.5" width="7" height="7" rx="1.5" /></>,
+    workouts: <><path d="m6 4 14 14M4 6l2-2 3 3-2 2M18 20 4 6M14 18l4 4 2-2-4-4" /><path d="m14 6 4-4 4 4-4 4" /></>,
+    nutrition: <><path d="M12 21c5 0 8-3.8 8-9V4l-5 2-3-3-3 3-5-2v8c0 5.2 3 9 8 9Z" /><path d="M9 13c2-2 4-3 7-3" /></>,
+    progress: <><path d="M4 19V5M4 19h17" /><path d="m7 15 4-4 3 2 6-7" /><path d="M16 6h4v4" /></>,
+    coach: <><path d="M12 3a8 8 0 0 0-4.5 14.6V21l4.5-2 4.5 2v-3.4A8 8 0 0 0 12 3Z" /><path d="M9 11h.01M15 11h.01M9 14c1.5 1.5 4.5 1.5 6 0" /></>,
+    profile: <><circle cx="12" cy="8" r="3.5" /><path d="M4.5 20c.8-3.4 3.3-5 7.5-5s6.7 1.6 7.5 5" /></>,
+    store: <><path d="M4 9h16l-1.2 11H5.2L4 9Z" /><path d="M8 9a4 4 0 0 1 8 0M9 13v.01M15 13v.01" /></>,
+    search: <><circle cx="10.8" cy="10.8" r="6.3" /><path d="m15.5 15.5 4.3 4.3" /></>,
+  }
+  return <svg className="dbx-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[id] ?? paths.overview}</svg>
+}
 
 export default function Dashboard() {
   const navigate = useNavigate()
@@ -45,10 +58,7 @@ export default function Dashboard() {
   const [me, setMe] = useState<Me | null>(null)
   const [pop, setPop] = useState<'bell' | 'user' | null>(null)
   const right = useRef<HTMLDivElement>(null)
-  const tabsRef = useRef<HTMLElement | null>(null)
   const tabEls = useRef<Record<string, HTMLElement | null>>({})
-  const [ind, setInd] = useState({ left: 0, width: 0 })
-  const [stuck, setStuck] = useState(false)
   const [palette, setPalette] = useState(false)
   const [seen, setSeen] = useState('')
 
@@ -84,7 +94,7 @@ export default function Dashboard() {
     load()
   }, [load, navigate])
 
-  // Keyboard shortcuts: Ctrl/Cmd+K or "/" opens quick jump, 1-5 switch tabs.
+  // Keyboard shortcuts: Ctrl/Cmd+K or "/" opens quick jump, number keys switch sections.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (session) return
@@ -100,31 +110,16 @@ export default function Dashboard() {
     return () => window.removeEventListener('keydown', onKey)
   }, [session, palette])
 
-  // Navbar picks up a glass background once the page is scrolled.
-  useEffect(() => {
-    const onScroll = () => setStuck(window.scrollY > 60)
-    onScroll()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
-  }, [])
-
-  // Sliding highlight under the active tab.
+  // Keep the active sidebar item in view on compact screens.
   useLayoutEffect(() => {
-    const place = () => {
-      const el = tabEls.current[tab]
-      setInd(el ? { left: el.offsetLeft, width: el.offsetWidth } : { left: 0, width: 0 })
-    }
-    place()
     tabEls.current[tab]?.scrollIntoView({ inline: 'nearest', block: 'nearest' })
-    window.addEventListener('resize', place)
-    return () => window.removeEventListener('resize', place)
   }, [tab])
 
   function onTabsKey(e: RKeyEvent) {
     const i = VISIBLE.findIndex((t) => t.id === tab)
     let n = -1
-    if (e.key === 'ArrowRight') n = (i + 1) % VISIBLE.length
-    if (e.key === 'ArrowLeft') n = (i - 1 + VISIBLE.length) % VISIBLE.length
+    if (e.key === 'ArrowDown' || e.key === 'ArrowRight') n = (i + 1) % VISIBLE.length
+    if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') n = (i - 1 + VISIBLE.length) % VISIBLE.length
     if (e.key === 'Home') n = 0
     if (e.key === 'End') n = VISIBLE.length - 1
     if (n >= 0) {
@@ -149,6 +144,11 @@ export default function Dashboard() {
 
   const current = TABS.find((t) => t.id === tab)!
   const picked = pickNext(plans, history)
+  const profileFirstName = typeof profile?.first_name === 'string' ? profile.first_name.trim() : ''
+  const accountFirstName = me?.first_name?.trim() ?? ''
+  const profileDisplayName = [profile?.full_name, profile?.name, profile?.display_name]
+    .find((value) => typeof value === 'string' && value.trim())
+  const firstName = (profileFirstName || accountFirstName || (typeof profileDisplayName === 'string' ? profileDisplayName.trim().split(/\s+/)[0] : '') || me?.username || '').trim()
   const todayKey = dayKey(new Date())
   const workedToday = history.some((h) => dayKey(new Date(h.completed_at)) === todayKey)
   const loggedToday = progress.some((r) => r.date === todayKey && num(r.weight_kg) !== null)
@@ -178,68 +178,55 @@ export default function Dashboard() {
   return (
     <div className="dbx">
       <div className="dbx-frame">
-        <div className="dbx-sticky">
-        <header className={`dbx-bar${stuck ? ' stuck' : ''}`}>
-          <Link to="/" className="dbx-logo" aria-label="MetricRaw home">
-            <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#fff" /><path d="M7 23V12l4.5 6L16 9l4.5 9L25 12v11" fill="none" stroke="#0C2C52" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
-            <span>Metric<em>Raw</em></span>
-          </Link>
-
-          <nav className="dbx-tabs" role="tablist" aria-label="Dashboard sections" ref={tabsRef} onKeyDown={onTabsKey}>
-            <i className="dbx-ind" style={{ transform: `translateX(${ind.left}px)`, width: ind.width }} />
+        <Link to="/" className="dbx-brand-top" aria-label="MetricRaw home">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#fff" /><path d="M7 23V12l4.5 6L16 9l4.5 9L25 12v11" fill="none" stroke="#0C2C52" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          <span>Metric<em>Raw</em></span>
+        </Link>
+        <aside className="dbx-sidebar">
+          <nav className="dbx-tabs" role="tablist" aria-label="Dashboard sections" onKeyDown={onTabsKey}>
             {VISIBLE.map((t, i) => (
               <button key={t.id} role="tab" aria-selected={tab === t.id} tabIndex={tab === t.id ? 0 : -1}
-                ref={(el) => { tabEls.current[t.id] = el }} title={`${t.label} (${i + 1})`}
+                ref={(el) => { tabEls.current[t.id] = el }} title={`${t.label} (${i + 1})`} aria-label={t.label}
                 className={`dbx-tab${tab === t.id ? ' on' : ''}`} onClick={() => setTab(t.id)}>
-                {t.label}{dots[t.id] && <i className="dbx-tdot" aria-label="Needs attention" />}
+                <TabIcon id={t.id} />
+                <span>{t.label}</span>{dots[t.id] && <i className="dbx-tdot" aria-label="Needs attention" />}
               </button>
             ))}
-            <Link to="/store" className="dbx-tab">Store ↗</Link>
+            <Link to="/store" className="dbx-tab dbx-store-link" title="Store" aria-label="Store"><TabIcon id="store" /><span>Store</span></Link>
           </nav>
-
-          <div className="dbx-right" ref={right}>
-            <button className="dbx-icon dbx-search" onClick={() => setPalette(true)} aria-label="Quick jump (Ctrl K)">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>
-              <kbd>Ctrl K</kbd>
-            </button>
-            <button className="dbx-icon" onClick={() => { setPop(pop === 'bell' ? null : 'bell'); setSeen(sig) }} aria-label="Notifications" aria-expanded={pop === 'bell'}>
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7" /><path d="M10 20a2 2 0 0 0 4 0" /></svg>
-              {notes.length > 0 && seen !== sig && <i className="dbx-dot" />}
-            </button>
-            <button className="dbx-icon avatar" onClick={() => setPop(pop === 'user' ? null : 'user')} aria-label="Account menu" aria-expanded={pop === 'user'}>
-              {initialsOf(profile) ?? (me ? me.username.slice(0, 2).toUpperCase() : null) ?? <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z" /></svg>}
-            </button>
-            {pop === 'bell' && (
-              <div className="dbx-pop" role="menu">
-                <strong>Notifications</strong>
-                {notes.length ? notes.map((n) => <p key={n}>{n}</p>) : <p>You're all caught up.</p>}
-              </div>
-            )}
-            {pop === 'user' && (
-              <div className="dbx-pop" role="menu">
-                <button onClick={() => { setTab('profile'); setPop(null) }}>My profile</button>
-                {me?.is_superuser && <Link to="/admin" onClick={() => setPop(null)}>Admin console</Link>}
-                <Link to="/" onClick={() => setPop(null)}>Home</Link>
-                <Link to="/store" onClick={() => setPop(null)}>Store</Link>
-                <button onClick={logout}>Log out</button>
-              </div>
-            )}
-          </div>
-        </header>
-        </div>
-
-        <section className={`dbx-hero${tab === 'overview' ? ' tall' : ''}`}>
-          <div className="dbx-herobg" /><div className="dbx-shade" />
-          <div className="dbx-herotxt" key={tab}>
-            <h1>{current.h1[0]}<br />{current.h1[1]}</h1>
-            {tab === 'overview' && (
-              <>
-                <p>Track your workouts, monitor your progress and improve your fitness with data-driven insights.</p>
-                <button className="dbx-cta" onClick={() => (picked ? setSession(picked) : setTab('workouts'))}>
-                  {picked ? "Start today's workout" : 'Generate my plan'}
-                </button>
-              </>
-            )}
+        </aside>
+        <div className="dbx-content">
+          <header className="dbx-toolbar">
+            <div className="dbx-right" ref={right}>
+              <button className="dbx-icon" onClick={() => { setPop(pop === 'bell' ? null : 'bell'); setSeen(sig) }} aria-label="Notifications" aria-expanded={pop === 'bell'} title="Notifications">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7" /><path d="M10 20a2 2 0 0 0 4 0" /></svg>
+                {notes.length > 0 && seen !== sig && <i className="dbx-dot" />}
+              </button>
+              <button className="dbx-icon avatar" onClick={() => setPop(pop === 'user' ? null : 'user')} aria-label="Account menu" aria-expanded={pop === 'user'} title="Account menu">
+                {initialsOf(profile) ?? (me ? me.username.slice(0, 2).toUpperCase() : null) ?? <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z" /></svg>}
+              </button>
+              {pop === 'bell' && (
+                <div className="dbx-pop" role="menu">
+                  <strong>Notifications</strong>
+                  {notes.length ? notes.map((n) => <p key={n}>{n}</p>) : <p>You're all caught up.</p>}
+                </div>
+              )}
+              {pop === 'user' && (
+                <div className="dbx-pop" role="menu">
+                  <button onClick={() => { setTab('profile'); setPop(null) }}>My profile</button>
+                  {me?.is_superuser && <Link to="/admin" onClick={() => setPop(null)}>Admin console</Link>}
+                  <Link to="/" onClick={() => setPop(null)}>Home</Link>
+                  <Link to="/store" onClick={() => setPop(null)}>Store</Link>
+                  <button onClick={logout}>Log out</button>
+                </div>
+              )}
+            </div>
+          </header>
+        <section className="dbx-pagehead" key={tab}>
+          <div>
+            <span className="dbx-eyebrow"><i /> YOUR PERSONAL TRAINING SPACE</span>
+            <h1>{tab === 'overview' ? <>Good to see you{firstName ? `, ${firstName}` : ''}.</> : current.label}</h1>
+            <p>{tab === 'overview' ? 'Your health, training and recovery at a glance.' : current.h1.join(' ')}</p>
           </div>
         </section>
 
@@ -249,7 +236,7 @@ export default function Dashboard() {
             <div key={tab} className="dbx-view">
               {tab === 'overview' && <Overview plans={plans} history={history} progress={progress} goTo={(t) => setTab(t as TabId)}
                 onStart={(plan, day) => setSession({ plan, day })} reload={load} />}
-              {tab === 'workouts' && <Workouts plans={plans} reload={load} onStart={(plan, day) => setSession({ plan, day })} />}
+              {tab === 'workouts' && <Workouts plans={plans} history={history} reload={load} onStart={(plan, day) => setSession({ plan, day })} />}
               {tab === 'nutrition' && <Nutrition weight={[...progress].reverse().map((r) => num(r.weight_kg)).find((v) => v !== null) ?? undefined} />}
               {tab === 'progress' && <ProgressTab rows={progress} reload={load} />}
               {tab === 'coach' && <Coach />}
@@ -257,6 +244,7 @@ export default function Dashboard() {
             </div>
           )}
         </main>
+        </div>
       </div>
 
       <Palette open={palette} onClose={() => setPalette(false)} items={cmds} />

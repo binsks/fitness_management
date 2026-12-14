@@ -1,14 +1,14 @@
 import { ApiError } from '../api'
 import type { HistoryItem, Plan, PlanDay } from './types'
 
-export const CURRENCY = '$' // change to ₹, €, £ ...
+export const CURRENCY = '₹'
 
 export const num = (v: unknown): number | null => {
   if (v === null || v === undefined || v === '') return null
   const n = Number(v)
   return Number.isFinite(n) ? n : null
 }
-export const money = (v: unknown) => `${CURRENCY}${(num(v) ?? 0).toFixed(2)}`
+export const money = (v: unknown) => `${CURRENCY}${(num(v) ?? 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
 // DRF returns a plain list, or { results: [...] } when pagination is on.
 export const rows = <T>(d: T[] | { results?: T[] } | null | undefined): T[] =>

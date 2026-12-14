@@ -86,19 +86,23 @@ export default function Overview({ plans, history, progress, goTo, onStart, relo
     <div className="dbx-grid">
       <section className="dbx-card dbx-trend">
         <div className="dbx-row">
-          <h2>Weight Trend</h2>
+          <div><h2>Weight trend</h2><p className="dbx-card-caption">Changes over your selected time range</p></div>
           <select className="dbx-select" value={range} onChange={(e) => setRange(Number(e.target.value))} aria-label="Range">
             {RANGES.map((r) => <option key={r.label} value={r.days}>{r.label}</option>)}
           </select>
         </div>
-        <p className="dbx-label">Latest weight</p>
+        <p className="dbx-label">Latest logged weight</p>
         <div className="dbx-big">
-          {latest !== undefined ? latest : '—'}<small> kg</small>
+          {latest !== undefined ? latest : 'Not logged'}{latest !== undefined && <small> kg</small>}
           {diff !== null && (
-            <span className={`dbx-delta ${diff <= 0 ? 'up' : 'down'}`}>{diff <= 0 ? '↓' : '↑'} {Math.abs(diff)} kg <em>vs previous entry</em></span>
+            <span className="dbx-delta neutral">{diff > 0 ? '+' : ''}{diff} kg <em>vs prior entry</em></span>
           )}
         </div>
-        <LineChart data={weights} unit=" kg" goal={loadGoal()} />
+        {weights.length ? <LineChart data={weights} unit=" kg" goal={loadGoal()} /> : (
+          <div className="dbx-empty-state">
+            <p>{progress.length ? 'No weight entries in this time range.' : 'Log a weight entry to start seeing your trend.'}</p>
+          </div>
+        )}
         <form className="dbx-qlog" onSubmit={quickLog}>
           <input type="number" step="0.1" min="0" placeholder="Log today's weight (kg)" value={qw}
             onChange={(e) => setQw(e.target.value)} aria-label="Today's weight in kg" />
@@ -114,32 +118,39 @@ export default function Overview({ plans, history, progress, goTo, onStart, relo
         </div>
         <div className="dbx-stats2">
           <div>
-            <p className="dbx-label">Total workouts</p>
-            <div className="dbx-big sm"><CountUp to={history.length} />
-              {delta !== null && <span className={`dbx-delta ${delta >= 0 ? 'up' : 'down'}`}>{delta >= 0 ? '↑' : '↓'} {delta >= 0 ? '+' : ''}{delta}% <em>vs previous 7 days</em></span>}
-            </div>
+            <p className="dbx-label">All-time workouts</p>
+            <div className="dbx-big sm"><CountUp to={history.length} /></div>
           </div>
           <div>
-            <p className="dbx-label">Day streak</p>
+            <p className="dbx-label">Workouts · last 7 days</p>
+            <div className="dbx-big sm"><CountUp to={last7} /></div>
+            {delta !== null && <span className="dbx-delta neutral">{delta >= 0 ? '+' : ''}{delta}% <em>vs prior 7 days</em></span>}
+          </div>
+          <div>
+            <p className="dbx-label">Current streak</p>
             <div className="dbx-big sm"><CountUp to={streak} /><small> days</small></div>
           </div>
         </div>
-        <PairBars items={weeks} />
+        <p className="dbx-card-caption">Completed workouts compared with your plan · last 8 weeks</p>
+        {history.length ? <PairBars items={weeks} /> : (
+          <div className="dbx-empty-state compact">
+            <p>Your completed workouts will appear here.</p>
+            <button className="dbx-ghost" onClick={() => goTo('workouts')}>Explore workouts <span aria-hidden="true">↗</span></button>
+          </div>
+        )}
       </section>
 
       <section className="dbx-card dbx-gauges">
-        <Gauge pct={dpw ? (weekDone / dpw) * 100 : 0} label="Weekly goal" value={dpw ? `${Math.min(100, Math.round((weekDone / dpw) * 100))}%` : '—'} onClick={() => goTo('workouts')} hint="Open workouts" />
-        <Gauge pct={(water / 8) * 100} label="Hydration" value={`${water}/8`} hint="Click to add a glass"
+        <Gauge pct={dpw ? (weekDone / dpw) * 100 : 0} label="Weekly workouts" value={dpw ? `${weekDone}/${dpw}` : 'Set a goal'} onClick={() => goTo('workouts')} hint="Set or update your weekly workout goal" />
+        <Gauge pct={(water / 8) * 100} label="Water today" value={`${water}/8`} hint="Click to add a glass"
           onClick={() => { const v = water >= 8 ? 0 : water + 1; setWater(v); saveWater(v) }} />
-        <Gauge pct={(activeDays / 7) * 100} label="Consistency" value={`${Math.round((activeDays / 7) * 100)}%`} onClick={() => goTo('progress')} hint="Active days in the last 7" />
+        <Gauge pct={(activeDays / 7) * 100} label="Active days · 7d" value={`${activeDays}/7`} onClick={() => goTo('progress')} hint="Training days in the last 7 days" />
       </section>
 
       <section className="dbx-card dbx-players">
         <div className="dbx-row">
           <h2>Up Next</h2>
-          {picked
-            ? <button className="dbx-ghost" onClick={() => onStart(picked.plan, picked.day)}>Start workout <span aria-hidden="true">↗</span></button>
-            : <button className="dbx-ghost" onClick={() => goTo('workouts')}>Generate plan <span aria-hidden="true">↗</span></button>}
+          {picked && <button className="dbx-ghost" onClick={() => onStart(picked.plan, picked.day)}>Start workout <span aria-hidden="true">↗</span></button>}
         </div>
         {picked ? (
           <>
@@ -156,7 +167,12 @@ export default function Overview({ plans, history, progress, goTo, onStart, relo
               ))}
             </div>
           </>
-        ) : <p className="db-empty">You don't have a workout plan yet. Generate one to see your next session here.</p>}
+        ) : (
+          <div className="dbx-empty-state">
+            <p>Create a workout plan to see your next session and exercise details here.</p>
+            <button className="dbx-cta" onClick={() => goTo('workouts')}>Build my first plan <span aria-hidden="true">↗</span></button>
+          </div>
+        )}
       </section>
     </div>
   )

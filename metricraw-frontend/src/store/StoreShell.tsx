@@ -13,8 +13,10 @@ import '../store.css'
 type Props = { c: CartApi; hero?: ReactNode; extra?: Cmd[]; onOrdered?: () => Promise<void> | void; children: ReactNode }
 
 const NAV: { id: string; label: string; to: To }[] = [
-  { id: 'store', label: 'Store', to: { pathname: '/store' } },
-  { id: 'top', label: 'Top selling', to: { pathname: '/store', hash: '#top-selling' } },
+  { id: 'store', label: 'Shop', to: { pathname: '/store' } },
+  { id: 'new', label: 'New arrivals', to: { pathname: '/store', hash: '#new-arrivals' } },
+  { id: 'top', label: 'Best sellers', to: { pathname: '/store', hash: '#top-selling' } },
+  { id: 'categories', label: 'Categories', to: { pathname: '/store', hash: '#categories' } },
   { id: 'orders', label: 'Orders', to: { pathname: '/store', hash: '#orders' } },
 ]
 
@@ -22,7 +24,9 @@ const NAV: { id: string; label: string; to: To }[] = [
 export default function StoreShell({ c, hero, extra = [], onOrdered, children }: Props) {
   const navigate = useNavigate()
   const loc = useLocation()
-  const active = loc.pathname.startsWith('/store/bill') || loc.hash === '#orders' ? 'orders' : loc.hash === '#top-selling' ? 'top' : 'store'
+  const active = loc.pathname.startsWith('/store/bill') || loc.hash === '#orders' ? 'orders'
+    : loc.hash === '#top-selling' ? 'top' : loc.hash === '#new-arrivals' ? 'new'
+      : loc.hash === '#categories' ? 'categories' : 'store'
   const els = useRef<Record<string, HTMLElement | null>>({})
   const right = useRef<HTMLDivElement>(null)
   const [ind, setInd] = useState({ left: 0, width: 0 })
@@ -88,6 +92,7 @@ export default function StoreShell({ c, hero, extra = [], onOrdered, children }:
   return (
     <div className="st">
       <div className="st-frame">
+        <div className="st-announcement"><span>METRICRAW TRAINING STORE</span><span>Gear for training, movement and recovery</span></div>
         <div className="st-sticky">
           <header className={`st-top${stuck ? ' stuck' : ''}`}>
             <Link to="/" className="st-logo" aria-label="MetricRaw home">
@@ -101,13 +106,12 @@ export default function StoreShell({ c, hero, extra = [], onOrdered, children }:
                 <Link key={n.id} to={n.to} ref={(el) => { els.current[n.id] = el }} aria-current={active === n.id ? 'page' : undefined}
                   className={`st-tab${active === n.id ? ' on' : ''}`}>{n.label}</Link>
               ))}
-              <Link to="/dashboard" className="st-tab">Dashboard ↗</Link>
+              <Link to="/dashboard" className="st-tab st-dashboard-link">Dashboard ↗</Link>
             </nav>
 
             <div className="st-right" ref={right}>
-              <button className="st-icon st-searchbtn" onClick={() => setPalette(true)} aria-label="Quick jump (Ctrl K)">
+              <button className="st-icon st-searchbtn" onClick={() => setPalette(true)} aria-label="Quick jump" title="Quick jump">
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>
-                <kbd>Ctrl K</kbd>
               </button>
               <button className="st-icon" onClick={() => c.setOpen(true)} aria-label={`Cart, ${c.count} items`}>
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 11H6.2z" /><path d="M9 8V6a3 3 0 0 1 6 0v2" /></svg>

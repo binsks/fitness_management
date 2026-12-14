@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ApiError, login } from '../api'
+import { ApiError, googleLogin, login } from '../api'
 import { setTokens } from '../auth'
+import GoogleSignInButton from '../components/GoogleSignInButton'
 import LogoMark from '../components/Logo'
 import '../auth.css'
 
@@ -28,6 +29,20 @@ export default function Login() {
       navigate('/dashboard')
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function onGoogleCredential(credential: string) {
+    setError('')
+    setLoading(true)
+    try {
+      const tokens = await googleLogin(credential)
+      setTokens(tokens.access, tokens.refresh)
+      navigate('/dashboard')
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Google sign-in failed. Please try again.')
     } finally {
       setLoading(false)
     }
@@ -71,8 +86,9 @@ export default function Login() {
           <button className="au-btn" type="submit" disabled={loading}>
             {loading ? 'Signing in…' : 'Log in'}
           </button>
+          <div className="au-divider"><span>or continue with</span></div>
+          <GoogleSignInButton mode="signin" onCredential={onGoogleCredential} />
           <p className="au-alt">New to MetricRaw? <Link to="/register">Create an account</Link></p>
-          <p className="au-alt"><Link to="/admin/login">Administrator sign in</Link></p>
         </form>
       </main>
     </div>

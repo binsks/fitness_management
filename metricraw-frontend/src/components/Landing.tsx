@@ -1,46 +1,78 @@
+import { useState } from 'react'
+import LogoMark from './Logo'
 import '../landing.css'
 
+const HERO_FOCI = [
+  {
+    id: 'training', label: 'Strength', title: 'Train with purpose.', line: 'Build your momentum.',
+    description: 'Build a strength routine with guided workouts, clear progress, and coaching in one place.',
+  },
+  {
+    id: 'weight', label: 'Weight management', title: 'Find your pace.', line: 'Keep moving forward.',
+    description: 'Build steady habits with flexible workouts and progress you can track over time.',
+  },
+  {
+    id: 'everyday', label: 'Everyday fitness', title: 'Feel stronger.', line: 'Every single day.',
+    description: 'Find a routine that makes room for movement, recovery, and small wins.',
+  },
+]
+
 export default function Landing() {
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [focusId, setFocusId] = useState('training')
+  const activeFocus = HERO_FOCI.find((focus) => focus.id === focusId) ?? HERO_FOCI[0]
   return (
-    <div style={{ width: "100%", boxSizing: "border-box", background: "#E4EEF8", color: "#0B1F36", fontFamily: "'Jost',Arial,sans-serif", fontSize: "18px", lineHeight: "1.55", overflow: "clip" }}>
+    <div className="landing-root">
+    <section id="top" className="landing-hero">
+      <div key={focusId} className={`landing-hero-photo${focusId === 'training' ? '' : ` focus-${focusId}`}`} aria-hidden="true" />
+      <div className="landing-hero-shade" aria-hidden="true" />
+      <header className="landing-nav">
+        <a href="#top" className="landing-brand"><LogoMark /><span className="landing-wordmark">Metric<em>Raw</em></span></a>
+        <button className="landing-menu-toggle" type="button" aria-expanded={menuOpen} aria-controls="landing-menu" onClick={() => setMenuOpen((open) => !open)}>
+          {menuOpen ? 'Close' : 'Menu'} <span aria-hidden="true">{menuOpen ? '×' : '☰'}</span>
+        </button>
+        <nav id="landing-menu" className={`landing-menu${menuOpen ? ' open' : ''}`} aria-label="Main navigation">
+          {[
+            ['Features', '#services'], ['Goals', '#goals'],
+            ['Store', '#store'], ['AI Coach', '#ai'], ['Log in', '/login'],
+          ].map(([label, href]) => <a key={label} href={href} onClick={() => setMenuOpen(false)}>{label}</a>)}
+        </nav>
+        <div className="landing-nav-actions">
+          <a className="landing-login" href="/login">Log in</a>
+          <a className="landing-member" href="/register">Become a member <span aria-hidden="true">↗</span></a>
+        </div>
+      </header>
 
-    <div style={{ position: "sticky", top: "0", zIndex: "50", height: "0" }}><header className="nv nb" style={{ position: "absolute", left: "0", right: "0", top: "0", display: "flex", flexWrap: "wrap", gap: "16px", alignItems: "center", justifyContent: "space-between", padding: "16px 4vw", color: "#F4F8FC", boxSizing: "border-box" }}>
-    <a href="#top" style={{ fontWeight: "500", fontSize: "26px", letterSpacing: "6px", textTransform: "uppercase" }}>Metric<em style={{ fontWeight: "300" }}>Raw</em></a>
-    <nav style={{ display: "flex", flexWrap: "wrap", gap: "28px", alignItems: "center", fontSize: "15px" }}>
-    <a href="#space">Features</a><a href="#goals">Goals</a><a href="#about">About</a><a href="#services">Platform</a><a href="#store">Store</a><a href="#ai">AI Coach</a><a href="/login">Log in</a><a href="/admin/login">Admin</a>
-    </nav>
-    <a className="pill" href="/register" style={{ background: "#F4F8FC", color: "#0B1F36" }}>Get early access</a>
-    </header></div>
+      <div className="landing-hero-content">
+        <div className="landing-hero-copy">
+          <div className="landing-tags" role="group" aria-label="Choose your fitness focus">
+            {HERO_FOCI.map((focus) => <button key={focus.id} type="button" aria-pressed={focus.id === focusId}
+              className={focus.id === focusId ? 'active' : ''} onClick={() => setFocusId(focus.id)}>{focus.label}</button>)}
+          </div>
+          <p className="landing-kicker">Fitness that fits your life</p>
+          <h1 key={activeFocus.id} className="landing-headline">{activeFocus.title}<br /><em>{activeFocus.line}</em></h1>
+          <p className="landing-hero-description" key={`${activeFocus.id}-description`}>{activeFocus.description}</p>
+          <div className="landing-hero-actions">
+            <a className="landing-primary" href="/register">Start your journey <span aria-hidden="true">↗</span></a>
+            <a className="landing-secondary" href="#services">See how it works <span aria-hidden="true">↓</span></a>
+          </div>
+          <div className="landing-proof">
+            <div className="landing-proof-images" aria-hidden="true"><i /><i /><i /></div>
+            <p><strong>Made for your routine</strong><span>Workouts · Progress · Coaching</span></p>
+          </div>
+        </div>
 
-    <section id="top" style={{ position: "relative", minHeight: "760px", background: "#0A2342", color: "#F4F8FC", overflow: "hidden", display: "flex", flexDirection: "column" }}>
-    <div className="kb c-hero" style={{ position: "absolute", inset: "0" }}></div>
-    <div style={{ position: "absolute", inset: "0", background: "linear-gradient(180deg,rgba(8,28,54,.62),rgba(8,28,54,.42) 45%,rgba(8,28,54,.72))" }}></div>
-
-
-    <div style={{ position: "relative", zIndex: "2", flex: "1", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", padding: "110px 5vw 130px", gap: "26px" }}>
-    <div className="t2" style={{ fontSize: "13px", letterSpacing: "5px", textTransform: "uppercase", opacity: ".85" }}>AI-powered fitness + store</div>
-    <h1 className="h t1" style={{ fontSize: "clamp(46px,9vw,128px)" }}>Track. Train.<br /><em>Transform.</em></h1>
-    <p className="t3" style={{ margin: "0", maxWidth: "520px", fontSize: "19px", opacity: ".88" }}>Workouts, progress, gear and an AI coach in one calm, focused place.</p>
-    <a className="t3" href="#space" style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "12px", marginTop: "12px", fontSize: "15px" }}><span className="rg" style={{ width: "64px", height: "64px", border: "1.5px solid #F4F8FC", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center" }}><svg width="18" viewBox="0 0 18 20" aria-hidden="true"><path d="M3 2l13 8-13 8z" fill="#F4F8FC"></path></svg></span>Take a look inside</a>
-    </div>
+        <aside className="landing-coach-card landing-product-preview" aria-label="Preview of the MetricRaw fitness dashboard">
+          <div className="preview-topbar"><span className="preview-brand"><LogoMark /> MetricRaw</span><span className="preview-avatar">M</span></div>
+          <div className="preview-greeting"><span>YOUR TRAINING SPACE</span><strong>A plan built around you</strong><small>Your next session is ready when you are.</small></div>
+          <div className="preview-workout"><span className="preview-label">TODAY’S WORKOUT</span><strong>Full body strength <span>↗</span></strong><small>6 exercises <i /> About 40 min</small><div className="preview-progress"><i /></div></div>
+          <div className="preview-stats"><div><span>SAMPLE WEEK</span><strong>3 <small>/ 4 sessions</small></strong></div><div><span>CONSISTENCY</span><strong>82<small>%</small></strong></div></div>
+          <div className="preview-foot"><span className="landing-live-dot" /> Your progress, all in one place</div>
+        </aside>
+      </div>
+      <div className="landing-hero-bottom"><span>Move better. Feel stronger.</span><span>Scroll to explore <b aria-hidden="true">↓</b></span></div>
     </section>
 
-    <div style={{ lineHeight: "0", background: "#0A2342", marginTop: "-1px" }}><svg viewBox="0 0 1440 80" preserveAspectRatio="none" style={{ width: "100%", height: "70px", display: "block" }} aria-hidden="true"><path d="M0 40C120 10 220 62 360 32S600 2 720 36 960 66 1080 26 1320 8 1440 40V80H0z" fill="#BFD9F2"></path></svg></div>
-
-    <section id="space" style={{ background: "#BFD9F2", padding: "70px 5vw 110px" }}>
-    <div style={{ maxWidth: "1200px", margin: "0 auto", display: "flex", flexDirection: "column", alignItems: "center", gap: "56px", textAlign: "center" }}>
-    <div className="rv" style={{ display: "flex", flexDirection: "column", gap: "20px", alignItems: "center" }}>
-    <div style={{ fontSize: "12px", letterSpacing: "5px", textTransform: "uppercase" }}>Why MetricRaw</div>
-    <h2 className="h" style={{ fontSize: "clamp(34px,5.6vw,76px)" }}>Space to train.<br />Territory of <em>progress.</em></h2>
-    <p style={{ margin: "0", maxWidth: "560px", color: "#3C526A" }}>Plan, log and see your results in one app, with an AI coach and a fitness store built in.</p>
-    </div>
-    <div style={{ display: "grid", gridTemplateColumns: "1fr 1.25fr 1fr", gap: "20px", width: "100%", alignItems: "end" }}>
-    <div className="pn sl" style={{ height: "340px", borderRadius: "6px", background: "#1A4F96" }}><div className="bg c-t1"></div><div style={{ position: "absolute", inset: "0", background: "linear-gradient(180deg,rgba(0,0,0,0) 55%,rgba(8,28,54,.65))" }}></div><div style={{ position: "absolute", left: "20px", bottom: "16px", color: "#F4F8FC", fontSize: "14px", letterSpacing: "3px", textTransform: "uppercase" }}>Mobility</div></div>
-    <div className="pn zm" style={{ height: "440px", borderRadius: "6px", background: "#1A4F96" }}><div className="bg c-t2"></div><div style={{ position: "absolute", inset: "0", background: "linear-gradient(180deg,rgba(0,0,0,0) 55%,rgba(8,28,54,.65))" }}></div><div style={{ position: "absolute", left: "20px", bottom: "16px", color: "#F4F8FC", fontSize: "14px", letterSpacing: "3px", textTransform: "uppercase" }}>Gear</div></div>
-    <div className="pn sr" style={{ height: "340px", borderRadius: "6px", background: "#3C86D6" }}><div className="bg c-t3"></div><div style={{ position: "absolute", inset: "0", background: "linear-gradient(180deg,rgba(0,0,0,0) 55%,rgba(8,28,54,.65))" }}></div><div style={{ position: "absolute", left: "20px", bottom: "16px", color: "#F4F8FC", fontSize: "14px", letterSpacing: "3px", textTransform: "uppercase" }}>Diet</div></div>
-    </div>
-    </div>
-    </section>
 
     <section id="goals" style={{ padding: "100px 5vw" }}>
     <div style={{ maxWidth: "1200px", margin: "0 auto", display: "flex", flexDirection: "column", gap: "50px" }}>
@@ -53,24 +85,7 @@ export default function Landing() {
     </div>
     </section>
 
-    <section id="about" style={{ background: "#CFE0F2", padding: "100px 5vw" }}>
-    <div style={{ maxWidth: "1200px", margin: "0 auto", display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(300px,1fr))", gap: "56px", alignItems: "center" }}>
-    <div className="pn sl" style={{ height: "560px", borderRadius: "6px" }}><div className="bg c-t1"></div></div>
-    <div className="sr" style={{ display: "flex", flexDirection: "column", gap: "22px" }}>
-    <div style={{ fontSize: "12px", letterSpacing: "5px", textTransform: "uppercase" }}>About MetricRaw</div>
-    <h2 className="h" style={{ fontSize: "clamp(34px,5vw,64px)" }}>One platform for your <em>whole routine</em></h2>
-    <p style={{ margin: "0", color: "#3C526A" }}>MetricRaw brings fitness management, AI-powered recommendations, progress tracking and a fitness store together in one place.</p>
-    <p style={{ margin: "0", color: "#3C526A" }}>We build the reliable core first, then add AI step by step, so every feature stays testable, dependable and easy to grow.</p>
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: "20px", borderTop: "1px solid rgba(11,31,54,.25)", paddingTop: "22px" }}>
-    <div><div className="h" style={{ fontSize: "22px" }}>Core first</div><div style={{ fontSize: "15px", color: "#4A6078" }}>Accounts, plans, progress and store before AI.</div></div>
-    <div><div className="h" style={{ fontSize: "22px" }}>AI with guardrails</div><div style={{ fontSize: "15px", color: "#4A6078" }}>Rules set limits, AI personalizes inside them.</div></div>
-    <div><div className="h" style={{ fontSize: "22px" }}>Your data</div><div style={{ fontSize: "15px", color: "#4A6078" }}>Private by default, deletable on request.</div></div>
-    </div>
-    </div>
-    </div>
-    </section>
-
-    <div style={{ lineHeight: "0", background: "#CFE0F2" }}><svg viewBox="0 0 1440 80" preserveAspectRatio="none" style={{ width: "100%", height: "70px", display: "block" }} aria-hidden="true"><path d="M0 36C140 66 260 6 400 34S640 70 760 30 1000 4 1120 36 1340 64 1440 30V80H0z" fill="#0E56A0"></path></svg></div>
+    <div className="landing-wave landing-wave-services"><svg viewBox="0 0 1440 80" preserveAspectRatio="none" aria-hidden="true"><path d="M0 36C140 66 260 6 400 34S640 70 760 30 1000 4 1120 36 1340 64 1440 30V80H0z" /></svg></div>
 
     <section id="services" style={{ background: "#0E56A0", color: "#E2EEF9", padding: "60px 5vw 110px" }}>
     <div style={{ maxWidth: "1200px", margin: "0 auto", display: "flex", flexDirection: "column", gap: "50px" }}>
@@ -84,7 +99,7 @@ export default function Landing() {
     </div>
     </section>
 
-    <div style={{ lineHeight: "0", background: "#0E56A0" }}><svg viewBox="0 0 1440 80" preserveAspectRatio="none" style={{ width: "100%", height: "70px", display: "block" }} aria-hidden="true"><path d="M0 40C140 8 280 64 420 34S660 4 780 38 1020 68 1140 28 1340 12 1440 38V80H0z" fill="#BFD9F2"></path></svg></div>
+    <div className="landing-wave landing-wave-store"><svg viewBox="0 0 1440 80" preserveAspectRatio="none" aria-hidden="true"><path d="M0 40C140 8 280 64 420 34S660 4 780 38 1020 68 1140 28 1340 12 1440 38V80H0z" /></svg></div>
 
     <section id="store" style={{ background: "#BFD9F2", padding: "60px 5vw 110px" }}>
     <div style={{ maxWidth: "1200px", margin: "0 auto", display: "flex", flexDirection: "column", gap: "50px" }}>
@@ -101,7 +116,7 @@ export default function Landing() {
     <div style={{ maxWidth: "1200px", margin: "0 auto", display: "flex", flexDirection: "column", gap: "46px" }}>
     <h2 className="h rv" style={{ fontSize: "clamp(34px,5.6vw,76px)", maxWidth: "900px" }}>Rules set the limits.<br /><em>AI personalizes.</em></h2>
     <div style={{ height: "2px", background: "rgba(11,31,54,.18)" }}><div className="lnx" style={{ height: "2px", background: "#0E56A0" }}></div></div>
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(210px,1fr))", gap: "28px" }}>
+    <div className="landing-steps" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(210px,1fr))", gap: "28px" }}>
     <div className="rv"><div style={{ fontSize: "13px", letterSpacing: "3px" }}>01</div><div className="h" style={{ fontSize: "24px", margin: "6px 0" }}>Share your goal</div><div style={{ color: "#4A6078", fontSize: "16px" }}>Goal, experience and training days per week.</div></div>
     <div className="rv"><div style={{ fontSize: "13px", letterSpacing: "3px" }}>02</div><div className="h" style={{ fontSize: "24px", margin: "6px 0" }}>Rules pick structure</div><div style={{ color: "#4A6078", fontSize: "16px" }}>Approved, safe structures for your level.</div></div>
     <div className="rv"><div style={{ fontSize: "13px", letterSpacing: "3px" }}>03</div><div className="h" style={{ fontSize: "24px", margin: "6px 0" }}>AI tailors the plan</div><div style={{ color: "#4A6078", fontSize: "16px" }}>Personal suggestions and explanations.</div></div>
@@ -130,7 +145,7 @@ export default function Landing() {
     <div style={{ maxWidth: "1200px", margin: "0 auto" }}>
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(210px,1fr))", gap: "44px", paddingBottom: "56px", borderBottom: "1px solid rgba(244,248,252,.15)" }}>
     <div><div style={{ fontWeight: "500", fontSize: "26px", letterSpacing: "6px", textTransform: "uppercase" }}>Metric<em style={{ fontWeight: "300" }}>Raw</em></div><p style={{ margin: "14px 0 0", fontSize: "15px", opacity: ".7", maxWidth: "280px" }}>Track. Train. Transform. Fitness management, an AI coach and a store in one place.</p></div>
-    <div><div style={{ fontSize: "12px", letterSpacing: "4px", textTransform: "uppercase", opacity: ".6", marginBottom: "16px" }}>Explore</div><div style={{ display: "flex", flexDirection: "column", gap: "10px", fontSize: "16px" }}><a href="#space">Features</a><a href="#goals">Goals</a><a href="#about">About</a><a href="#services">Platform</a><a href="#store">Store</a><a href="#ai">AI Coach</a></div></div>
+    <div><div style={{ fontSize: "12px", letterSpacing: "4px", textTransform: "uppercase", opacity: ".6", marginBottom: "16px" }}>Explore</div><div style={{ display: "flex", flexDirection: "column", gap: "10px", fontSize: "16px" }}><a href="#services">Features</a><a href="#goals">Goals</a><a href="#store">Store</a><a href="#ai">AI Coach</a></div></div>
     <div><div style={{ fontSize: "12px", letterSpacing: "4px", textTransform: "uppercase", opacity: ".6", marginBottom: "16px" }}>Contact</div><div style={{ display: "flex", flexDirection: "column", gap: "10px", fontSize: "16px" }}><a href="mailto:hello@metricraw.com">hello@metricraw.com</a><a href="mailto:support@metricraw.com">support@metricraw.com</a><a href="tel:+910000000000">+91 00000 00000</a><span style={{ opacity: ".8", fontSize: "15px" }}>Your street address,<br />City, State, Country</span><span style={{ opacity: ".8", fontSize: "15px" }}>Mon–Sat · 9:00 AM – 6:00 PM</span></div></div>
     <div><div style={{ fontSize: "12px", letterSpacing: "4px", textTransform: "uppercase", opacity: ".6", marginBottom: "16px" }}>Follow</div><div style={{ display: "flex", flexDirection: "column", gap: "10px", fontSize: "16px" }}><a href="#">Instagram</a><a href="#">YouTube</a><a href="#">LinkedIn</a><a href="#">X (Twitter)</a></div></div>
     </div>

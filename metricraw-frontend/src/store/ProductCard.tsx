@@ -15,14 +15,14 @@ export default function ProductCard({ p, i = 0, rank, added, onAdd }: Props) {
         {p.stock > 0 && p.stock <= 5 && <em className="st-low">Only {p.stock} left</em>}
       </Link>
       <div className="st-body">
-        <span className="st-chip">{p.category_name || 'Gear'}</span>
+        <div className="st-product-meta"><span>{p.category_name || 'Training gear'}</span><i className={p.stock > 0 ? 'available' : ''} />{p.stock > 0 ? 'In stock' : 'Sold out'}</div>
         <h3><Link to={`/store/${p.id}`}>{p.name}</Link></h3>
         {rank && p.sold ? <span className="st-small">{p.sold} sold</span> : null}
         <div className="st-row"><strong>{money(p.price)}</strong>
-          <span className="st-small">{p.stock > 0 ? 'In stock' : 'Out of stock'}</span></div>
-        <button className={`st-btn${added ? ' done' : ''}`} disabled={p.stock < 1} onClick={() => onAdd(p)}>
-          {added ? 'Added ✓' : p.stock < 1 ? 'Sold out' : 'Add to cart'}
-        </button>
+          <button className={`st-btn st-addicon${added ? ' done' : ''}`} disabled={p.stock < 1} onClick={() => onAdd(p)} aria-label={added ? `${p.name} added` : `Add ${p.name} to cart`}>
+            {added ? '✓' : p.stock < 1 ? '−' : '+'}
+          </button>
+        </div>
       </div>
     </div>
   )

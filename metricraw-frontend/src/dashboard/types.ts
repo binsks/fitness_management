@@ -4,14 +4,17 @@ export type PlanExercise = {
 }
 export type PlanDay = { id: number; day_number: number; name: string; exercises: PlanExercise[] }
 export type FitnessGoal = {
-  id: number; goal: string; days_per_week: number; session_minutes: number
+  id: number; goal: string; training_location: 'home' | 'gym'; days_per_week: number; session_minutes: number
   active: boolean; created_at: string
 }
 export type Plan = {
   id: number; name: string; goal: string | number | null; days_per_week: number
   session_minutes: number; source: string; created_at: string; days: PlanDay[]
 }
-export type HistoryItem = { id: number; completed_at: string }
+export type HistoryItem = {
+  id: number; completed_at: string; workout_day?: number; duration_minutes?: number; completed?: boolean
+  exercise_results?: { workout_exercise: number; exercise_name: string; sets: { set_number: number; reps: number; weight_kg: number | null }[] }[]
+}
 export type ProgressRow = {
   date: string; weight_kg: number | string | null; body_fat: number | string | null
   waist_cm: number | string | null; chest_cm: number | string | null

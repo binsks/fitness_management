@@ -12,6 +12,9 @@
 9. `python seed.py`
 10. `python manage.py runserver`
 
+## Google sign-in
+Create a Google OAuth 2.0 Web client ID in Google Cloud. Add its client ID to `GOOGLE_CLIENT_ID` in the backend `.env` and `VITE_GOOGLE_CLIENT_ID` in the frontend `.env`; both values must match. Add the frontend origins (for example `http://localhost:5173`) to the OAuth client's authorized JavaScript origins, then install requirements so `google-auth` is available.
+
 ## JWT
 POST `/api/auth/login/` with username/password. Use `Authorization: Bearer ACCESS_TOKEN`.
 

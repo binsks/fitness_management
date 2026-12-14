@@ -50,9 +50,8 @@ function toError(status: number, data: unknown, authed: boolean, path: string): 
     }
   }
   if (status === 401) {
-    message = authed
-      ? 'Your session expired. Please log in again.'
-      : 'Incorrect username or password.'
+    if (authed) message = 'Your session expired. Please log in again.'
+    else if (path === '/api/auth/login/') message = 'Incorrect username or password.'
   }
   if (status === 404) {
     message = `Not found: ${API_URL}${path} does not exist on the server (HTTP 404). Check this URL against your Django urls.py.`
@@ -99,6 +98,9 @@ async function call<T>(method: Method, path: string, body?: unknown, authed = fa
       throw offline
     }
   }
+  if (res.ok && (method === 'POST' || method === 'PATCH' || method === 'DELETE') && typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('metricraw:data-changed'))
+  }
   if (res.status === 204) return undefined as T
   const data: unknown = await res.json().catch(() => ({}))
   if (res.ok) return data as T
@@ -108,6 +110,9 @@ async function call<T>(method: Method, path: string, body?: unknown, authed = fa
 
 export const login = (username: string, password: string) =>
   call<Tokens>('POST', '/api/auth/login/', { username, password })
+
+export const googleLogin = (credential: string) =>
+  call<Tokens>('POST', '/api/auth/google/', { credential })
 
 export const register = (payload: RegisterPayload) =>
   call<unknown>('POST', '/api/register/', payload)

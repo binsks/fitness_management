@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { api } from '../api'
 import { CountUp } from '../dashboard/charts'
-import { errText, fmtDate, money } from '../dashboard/util'
+import { errText, fmtDate } from '../dashboard/util'
+import { money } from './format'
 import { useToast } from './toast'
 import type { GoFn, Stats } from './types'
 

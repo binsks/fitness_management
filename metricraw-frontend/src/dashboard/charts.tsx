@@ -43,8 +43,8 @@ export function LineChart({ data, unit = '', goal = null }: { data: Pt[]; unit?:
       onMouseLeave={() => setHover(null)}>
       <defs>
         <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#2F7FD0" stopOpacity=".45" />
-          <stop offset="100%" stopColor="#2F7FD0" stopOpacity=".03" />
+          <stop offset="0%" stopColor="#438fff" stopOpacity=".36" />
+          <stop offset="100%" stopColor="#438fff" stopOpacity=".02" />
         </linearGradient>
       </defs>
       {[hi, mid, lo].map((v, i) => (
@@ -60,10 +60,10 @@ export function LineChart({ data, unit = '', goal = null }: { data: Pt[]; unit?:
           <text x={W - P} y={y(goal) - 6} textAnchor="end" className="db-axis">Goal {goal}{unit}</text>
         </>
       )}
-      <path d={line} pathLength={1} className="db-line" fill="none" stroke="#0E5AA7" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+      <path d={line} pathLength={1} className="db-line" fill="none" stroke="#438fff" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
       {hover !== null && <line x1={hx} x2={hx} y1={8} y2={H - P} className="db-guide" strokeWidth="1.5" />}
       {data.map((d, i) => (
-        <circle key={i} cx={x(i)} cy={y(d.value)} r={hover === i ? 6 : 3.5} fill="#FFFFFF" stroke="#0E5AA7" strokeWidth="2.5" style={{ transition: 'r .2s' }} />
+        <circle key={i} cx={x(i)} cy={y(d.value)} r={hover === i ? 6 : 3.5} fill="#1b1c1e" stroke="#438fff" strokeWidth="2.5" style={{ transition: 'r .2s' }} />
       ))}
       <text x={x(0)} y={H - 10} textAnchor={data.length === 1 ? 'middle' : 'start'} className="db-axis">{data[0].label}</text>
       {data.length > 1 && (

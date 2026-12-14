@@ -15,7 +15,7 @@ type Msg = { role: 'user' | 'assistant'; content: string }
 
 export default function Coach() {
   const [messages, setMessages] = useState<Msg[]>([
-    { role: 'assistant', content: "Hi! I'm your MetricRaw AI Coach, powered by Gemini. Ask me about workouts, nutrition, technique, or recovery." },
+    { role: 'assistant', content: "Hi! I'm Guts, your AI fitness coach. Ask me about workouts, nutrition, technique, or recovery." },
   ])
   const [convId, setConvId] = useState<number | null>(null)
   const [text, setText] = useState('')
@@ -23,6 +23,8 @@ export default function Coach() {
   const [loadingHistory, setLoadingHistory] = useState(true)
   const [tips, setTips] = useState<string[]>([])
   const [error, setError] = useState('')
+  const [tipsError, setTipsError] = useState('')
+  const [refreshingTips, setRefreshingTips] = useState(false)
   const end = useRef<HTMLDivElement>(null)
 
   // Auto-scroll to bottom of conversation
@@ -38,7 +40,9 @@ export default function Coach() {
         if (!alive) return
         if (res.conversation_id && res.messages?.length) {
           setConvId(res.conversation_id)
-          setMessages(res.messages)
+          setMessages(res.messages.map((message) => message.role === 'assistant'
+            ? { ...message, content: message.content.replace(/MetricRaw AI Coach/g, 'Guts') }
+            : message))
         }
       })
       .catch(() => undefined)
@@ -89,98 +93,83 @@ export default function Coach() {
   }
 
   async function refreshTips() {
-    setError('')
+    if (refreshingTips) return
+    setTipsError('')
+    setRefreshingTips(true)
     try {
       const r = await api.post<{ suggestions: string[] }>('/api/nutrition/suggestions/', {})
       setTips(r.suggestions)
-    } catch (err) {
-      setError(errText(err))
-    }
+    } catch (err) { setTipsError(errText(err)) }
+    finally { setRefreshingTips(false) }
   }
 
   return (
-    <div className="db-grid db-two" style={{ alignItems: 'start' }}>
-      <div className="db-card db-chat">
-        <div className="db-row-between" style={{ marginBottom: 14, paddingBottom: 10, borderBottom: '1px solid rgba(11,31,54,.1)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span style={{ width: 9, height: 9, borderRadius: '50%', background: '#10B981', display: 'inline-block', boxShadow: '0 0 6px rgba(16,185,129,.6)' }} />
-            <strong style={{ fontSize: 16 }}>AI Fitness Coach</strong>
-            <span style={{ fontSize: 12, color: '#4A6078', background: '#DCE9F6', padding: '2px 8px', borderRadius: 999 }}>Gemini 3.5</span>
-          </div>
-          {messages.length > 1 && (
-            <button
-              type="button"
-              className="db-btn alt sm"
-              style={{ padding: '3px 10px', fontSize: 12 }}
-              onClick={startNewChat}
-            >
-              New chat
-            </button>
-          )}
-        </div>
+    <div className="coach-page">
+      <header className="coach-intro">
+        <span className="coach-kicker">YOUR TRAINING PARTNER</span>
+        <h2>What are you working on?</h2>
+        <p>Ask about workouts, nutrition, form, or recovery and get practical next steps.</p>
+      </header>
 
-        <div className="db-msgs" style={{ minHeight: 280, maxHeight: 460, overflowY: 'auto' }}>
-          {loadingHistory ? (
-            <p className="db-empty" style={{ textAlign: 'center', padding: '20px 0' }}>Loading coach conversation…</p>
-          ) : (
-            messages.map((m, i) => (
-              <div key={i} className={`db-bubble ${m.role}`}>
-                {m.content}
-              </div>
-            ))
-          )}
-          {sending && (
-            <div className="db-bubble assistant db-typing">
-              <i /><i /><i />
+      <div className="coach-layout">
+        <section className="db-card coach-chat-card">
+          <div className="coach-chat-head">
+            <div className="coach-identity">
+              <span className="coach-avatar" aria-hidden="true">G</span>
+              <div><strong>Guts</strong><span><i /> Ready to help</span></div>
             </div>
-          )}
-          <div ref={end} />
-        </div>
+            <div className="coach-head-actions">
+              <span className="coach-model">AI coach</span>
+              {messages.length > 1 && <button type="button" className="coach-new-chat" onClick={startNewChat}>＋ New chat</button>}
+            </div>
+          </div>
 
-        {error && <div className="db-alert">{error}</div>}
-
-        <div className="db-qchips" style={{ marginTop: 12 }}>
-          {QUICK.map((q) => (
-            <button
-              type="button"
-              key={q}
-              className="db-pill"
-              disabled={sending}
-              onClick={() => sendText(q)}
-            >
-              {q}
-            </button>
-          ))}
-        </div>
-
-        <form onSubmit={onSubmit} className="db-send" style={{ marginTop: 10 }}>
-          <input
-            className="db-in"
-            placeholder="Ask your coach anything about workouts, recovery or diet…"
-            value={text}
-            disabled={sending}
-            onChange={(e) => setText(e.target.value)}
-          />
-          <button className="db-btn" disabled={sending || !text.trim()}>
-            {sending ? 'Thinking…' : 'Send'}
-          </button>
-        </form>
-      </div>
-
-      <div className="db-card">
-        <h3>Nutrition Guidance</h3>
-        {tips.length ? (
-          <ul className="db-tips" style={{ marginBottom: 18 }}>
-            {tips.map((t, idx) => (
-              <li key={idx} style={{ lineHeight: 1.5 }}>{t}</li>
+          <div className="coach-messages" aria-live="polite" aria-busy={loadingHistory || sending}>
+            {loadingHistory ? (
+              <div className="coach-loading"><span className="coach-loading-mark">G</span><div><i /><i /><i /></div><small>Loading your conversation…</small></div>
+            ) : messages.map((m, i) => (
+              <div key={i} className={`coach-message ${m.role}`}>
+                {m.role === 'assistant' && <span className="coach-message-avatar" aria-hidden="true">G</span>}
+                <div className="coach-message-body"><span>{m.role === 'assistant' ? 'Guts' : 'You'}</span><div className={`db-bubble ${m.role}`}>{m.content}</div></div>
+              </div>
             ))}
-          </ul>
-        ) : (
-          <p className="db-sub">General nutrition ideas to support your training and recovery.</p>
-        )}
-        <button className="db-btn alt sm" onClick={refreshTips}>
-          Refresh suggestions
-        </button>
+            {sending && <div className="coach-message assistant"><span className="coach-message-avatar" aria-hidden="true">G</span><div className="coach-message-body"><span>Guts is thinking</span><div className="db-bubble assistant db-typing" aria-label="Generating a response"><i /><i /><i /></div></div></div>}
+            <div ref={end} />
+          </div>
+
+          {error && <div className="db-alert coach-error" role="alert">{error}</div>}
+
+          <div className="coach-suggestions">
+            <div className="coach-suggestions-head"><span>TRY ASKING</span><small>Choose a prompt to get started</small></div>
+            <div className="coach-prompt-list">
+              {QUICK.map((q) => <button type="button" key={q} disabled={sending || loadingHistory} onClick={() => sendText(q)}>{q}<span aria-hidden="true">↗</span></button>)}
+            </div>
+          </div>
+
+          <form onSubmit={onSubmit} className="coach-composer">
+            <label className="coach-sr-only" htmlFor="coach-message">Message your AI coach</label>
+            <input id="coach-message" className="db-in" placeholder="Ask Guts about training, food, or recovery…" value={text}
+              disabled={sending || loadingHistory} onChange={(e) => setText(e.target.value)} />
+            <button className="coach-send" disabled={sending || loadingHistory || !text.trim()} aria-label={sending ? 'Sending message' : 'Send message'}>
+              {sending ? '…' : '↑'}
+            </button>
+          </form>
+          <p className="coach-disclaimer">AI suggestions can be wrong. Use your judgment and seek professional advice when needed.</p>
+        </section>
+
+        <aside className="coach-side">
+          <section className="db-card coach-guidance">
+            <div className="coach-side-head"><span className="coach-side-icon" aria-hidden="true">✳</span><div><span className="coach-kicker">SMALL, USEFUL IDEAS</span><h3>Nutrition guidance</h3></div></div>
+            {tips.length ? <ul className="coach-tip-list">{tips.map((tip, idx) => <li key={idx}><span>{String(idx + 1).padStart(2, '0')}</span><p>{tip}</p></li>)}</ul>
+              : <p className="coach-side-copy">Get a few general ideas to support your training and recovery.</p>}
+            {tipsError && <div className="db-alert" role="alert">{tipsError}</div>}
+            <button type="button" className="coach-refresh" onClick={refreshTips} disabled={refreshingTips}><span aria-hidden="true">↻</span> {refreshingTips ? 'Refreshing…' : 'Refresh suggestions'}</button>
+          </section>
+          <section className="db-card coach-topics">
+            <span className="coach-kicker">I CAN HELP WITH</span>
+            <ul><li><span>01</span>Workout planning</li><li><span>02</span>Exercise technique</li><li><span>03</span>Food and fueling</li><li><span>04</span>Rest and recovery</li></ul>
+          </section>
+        </aside>
       </div>
     </div>
   )

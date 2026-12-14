@@ -22,13 +22,15 @@ export default function ProgressTab({ rows, reload }: { rows: ProgressRow[]; rel
   const [goalIn, setGoalIn] = useState(goal !== null ? String(goal) : '')
 
   const cutoff = range ? Date.now() - range * 864e5 : 0
-  const weights = rows
+  const orderedRows = [...rows].sort((a, b) => a.date.localeCompare(b.date))
+  const weights = orderedRows
     .filter((r) => +new Date(`${r.date}T00:00:00`) >= cutoff)
     .map((r) => ({ label: fmtDate(r.date), value: num(r.weight_kg) }))
     .filter((p): p is { label: string; value: number } => p.value !== null)
-  const allW = rows.map((r) => num(r.weight_kg)).filter((v): v is number => v !== null)
+  const allW = orderedRows.map((r) => num(r.weight_kg)).filter((v): v is number => v !== null)
   const lastW = allW[allW.length - 1]
   const toGo = goal !== null && lastW !== undefined ? Math.round((goal - lastW) * 10) / 10 : null
+  const weightChange = allW.length > 1 ? Math.round((allW[allW.length - 1] - allW[allW.length - 2]) * 10) / 10 : null
 
   function applyGoal() {
     const v = num(goalIn)
@@ -60,59 +62,92 @@ export default function ProgressTab({ rows, reload }: { rows: ProgressRow[]; rel
   }
 
   return (
-    <div className="db-grid db-two">
-      <div className="db-card">
-        <h3>Log an entry</h3>
-        <form onSubmit={submit} className="db-form">
-          <label>Date<input className="db-in" type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></label>
-          {keys.map((k) => (
-            <label key={k}>{labels[k]}
-              <input className="db-in" type="number" step="0.1" min="0" value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} />
-            </label>
-          ))}
-          {msg && <div className={msg.ok ? 'db-ok' : 'db-alert'}>{msg.text}</div>}
-          <button className="db-btn" disabled={busy}>{busy ? 'Saving…' : 'Save entry'}</button>
-        </form>
-      </div>
+    <div className="progress-page">
+      <header className="progress-intro">
+        <span className="progress-kicker">YOUR TRENDS</span>
+        <h2>Small steps add up.</h2>
+        <p>Log measurements over time to see how your progress is changing.</p>
+      </header>
 
-      <div className="db-card">
-        <div className="db-row-between">
-          <h3>Weight over time</h3>
-          <div className="db-pills" style={{ marginBottom: 12 }}>
-            {RANGES.map((r) => (
-              <button key={r.label} className={`db-pill${range === r.days ? ' on' : ''}`} onClick={() => setRange(r.days)}>{r.label}</button>
+      <section className="progress-summary" aria-label="Progress summary">
+        <article className="progress-stat">
+          <span>Latest weight</span><strong>{lastW !== undefined ? <>{lastW}<small> kg</small></> : '—'}</strong>
+          <small>{rows.length ? 'Most recent measurement' : 'Add your first measurement'}</small>
+        </article>
+        <article className="progress-stat">
+          <span>Since previous entry</span>
+          <strong className={weightChange === null ? '' : weightChange === 0 ? 'steady' : 'changed'}>
+            {weightChange === null ? '—' : <>{weightChange > 0 ? '+' : ''}{weightChange}<small> kg</small></>}
+          </strong>
+          <small>{weightChange === null ? 'Log again to see a change' : 'Weight change'}</small>
+        </article>
+        <article className="progress-stat">
+          <span>Measurements logged</span><strong>{rows.length}</strong>
+          <small>{rows.length === 1 ? '1 check-in recorded' : 'Across your history'}</small>
+        </article>
+      </section>
+
+      <div className="progress-layout">
+        <section className="db-card progress-log-card">
+          <div className="progress-card-head"><div><span className="progress-kicker">CHECK IN</span><h3>Log measurements</h3><p>Add the measurements you want to track.</p></div><span className="progress-step">01</span></div>
+          <form onSubmit={submit} className="db-form progress-form">
+            <label className="progress-date">Entry date<input className="db-in" type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></label>
+            {keys.map((k) => (
+              <label key={k}>{labels[k]}
+                <input className="db-in" type="number" step="0.1" min="0" inputMode="decimal" placeholder="Optional" value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} />
+              </label>
             ))}
+            <p className="progress-form-note">Only enter the measurements you want to track.</p>
+            {msg && <div className={msg.ok ? 'db-ok' : 'db-alert'} role={msg.ok ? 'status' : 'alert'}>{msg.text}</div>}
+            <button className="db-btn progress-save" disabled={busy}>{busy ? 'Saving…' : 'Save check-in'} <span aria-hidden="true">↗</span></button>
+          </form>
+        </section>
+
+        <section className="db-card progress-chart-card">
+          <div className="progress-card-head progress-chart-head">
+            <div><span className="progress-kicker">WEIGHT</span><h3>Weight trend</h3><p>{lastW !== undefined ? <>Latest: <strong>{lastW} kg</strong></> : 'Your chart will appear after your first entry.'}</p></div>
+            <div className="progress-ranges" role="group" aria-label="Select chart range">
+              {RANGES.map((r) => (
+                <button type="button" key={r.label} aria-pressed={range === r.days}
+                  className={range === r.days ? 'selected' : ''} onClick={() => setRange(r.days)}>{r.label}</button>
+              ))}
+            </div>
           </div>
-        </div>
-        <LineChart data={weights} unit=" kg" goal={goal} />
-        <p className="db-small" style={{ margin: '4px 0 12px' }}>Hover or drag across the chart to see each entry.</p>
-        <div className="db-qlog">
-          <input className="db-in" type="number" step="0.1" min="0" placeholder="Target weight (kg)" value={goalIn}
-            onChange={(e) => setGoalIn(e.target.value)} aria-label="Target weight in kg" />
-          <button className="db-btn alt sm" onClick={applyGoal}>Set target weight</button>
-        </div>
-        {toGo !== null && (
-          <p className="db-small" style={{ margin: '10px 0 0' }}>
-            {toGo === 0 ? 'You reached your goal!' : `${Math.abs(toGo)} kg ${toGo < 0 ? 'to lose' : 'to gain'} to reach your goal.`}
-          </p>
-        )}
+          {weights.length ? <LineChart data={weights} unit=" kg" goal={goal} /> : (
+            <div className="progress-chart-empty"><span aria-hidden="true">↗</span><p>{rows.length ? 'No weight entries for this range. Choose another range or add a check-in.' : 'Your weight entries will be plotted here over time.'}</p></div>
+          )}
+          <p className="progress-chart-hint">Hover or drag across the chart to inspect a measurement.</p>
+
+          <div className="progress-goal">
+            <div><span className="progress-kicker">PERSONAL TARGET</span><strong>{goal !== null ? <>{goal}<small> kg</small></> : 'Not set'}</strong></div>
+            <div className="progress-goal-form">
+              <label className="sr-only" htmlFor="progress-target">Target weight in kilograms</label>
+              <input id="progress-target" className="db-in" type="number" step="0.1" min="0" placeholder="Set target (kg)" value={goalIn}
+                onChange={(e) => setGoalIn(e.target.value)} />
+              <button type="button" className="db-btn alt sm" onClick={applyGoal}>{goal !== null ? 'Update' : 'Set target'}</button>
+            </div>
+            {toGo !== null && <p className="progress-goal-status">{toGo === 0 ? 'You reached your target.' : `${Math.abs(toGo)} kg ${toGo < 0 ? 'above' : 'below'} your target.`}</p>}
+          </div>
+        </section>
       </div>
 
-      <div className="db-card" style={{ gridColumn: '1 / -1' }}>
-        <h3>History</h3>
+      <section className="db-card progress-history-card">
+        <div className="progress-card-head"><div><span className="progress-kicker">YOUR CHECK-INS</span><h3>Measurement history</h3><p>Most recent entries first · {rows.length} total</p></div></div>
         {rows.length ? (
-          <div className="db-scroll">
-            <table className="db-table">
-              <thead><tr><th>Date</th>{keys.map((k) => <th key={k}>{labels[k]}</th>)}</tr></thead>
+          <div className="db-scroll progress-history-scroll">
+            <table className="db-table progress-history">
+              <thead><tr><th scope="col">Date</th>{keys.map((k) => <th scope="col" key={k}>{labels[k]}</th>)}</tr></thead>
               <tbody>
-                {[...rows].reverse().map((r, i) => (
-                  <tr key={i}><td>{fmtDate(r.date)}</td>{keys.map((k) => <td key={k}>{r[k] ?? '—'}</td>)}</tr>
+                {[...orderedRows].reverse().map((r, i) => (
+                  <tr key={`${r.date}-${i}`}><td>{fmtDate(r.date)}</td>{keys.map((k) => <td key={k}>{r[k] ?? '—'}</td>)}</tr>
                 ))}
               </tbody>
             </table>
           </div>
-        ) : <p className="db-empty">Nothing logged yet.</p>}
-      </div>
+        ) : (
+          <div className="progress-history-empty"><span aria-hidden="true">＋</span><p>Your saved check-ins will show up here. Start with any measurement you want to track.</p></div>
+        )}
+      </section>
     </div>
   )
 }

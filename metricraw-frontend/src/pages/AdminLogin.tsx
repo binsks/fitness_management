@@ -5,6 +5,7 @@ import { API_URL, ApiError, api, login } from '../api'
 import { clearTokens, getAccess, setTokens } from '../auth'
 import LogoMark from '../components/Logo'
 import type { Me } from '../admin/types'
+import adminLoginPhoto from '../assets/admin-login-cooper.jpg'
 import '../admin.css'
 
 export default function AdminLogin() {
@@ -80,7 +81,9 @@ export default function AdminLogin() {
 
   return (
     <div className="adm adm-login-wrap">
-      <div className="adm-login-card">
+      <div className="adm-login-layout">
+        <div className="adm-login-photo" role="img" aria-label="Athlete training with a medicine ball" style={{ backgroundImage: `url(${adminLoginPhoto})` }} />
+        <div className="adm-login-card">
         <div className="adm-login-top">
           <Link to="/" className="adm-logo" aria-label="MetricRaw home">
             <LogoMark dark />
@@ -168,6 +171,7 @@ export default function AdminLogin() {
           <Link to="/" className="adm-login-link">← Return to Store / Home</Link>
           <span className="adm-login-sep">·</span>
           <Link to="/login" className="adm-login-link">Client Login</Link>
+        </div>
         </div>
       </div>
     </div>

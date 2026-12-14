@@ -65,6 +65,11 @@ function toValue(f: Field, raw: Val): unknown {
   return s
 }
 
+function readField(f: Field, data: Raw): unknown {
+  if (f.key === 'full_name') return [data.first_name, data.last_name].filter((v) => typeof v === 'string' && v.trim()).join(' ')
+  return data[f.key]
+}
+
 const numFor = (d: Raw, re: RegExp): number | null => {
   const k = Object.keys(d).find((x) => re.test(x) && typeof d[x] === 'number')
   return k ? (d[k] as number) : null
@@ -81,7 +86,7 @@ export default function Profile({ onSaved }: { onSaved: (p: Raw) => void }) {
 
   const apply = useCallback((d: Raw, fs: Field[]) => {
     setData(d)
-    setForm(Object.fromEntries(fs.map((f) => [f.key, toForm(f, d[f.key])])))
+    setForm(Object.fromEntries(fs.map((f) => [f.key, toForm(f, readField(f, d))])))
   }, [])
 
   useEffect(() => {
@@ -94,7 +99,9 @@ export default function Profile({ onSaved }: { onSaved: (p: Raw) => void }) {
         ])
         if (!alive) return
         const meta = o?.actions?.PUT ?? o?.actions?.POST
-        const fs = buildFields(d, meta && Object.keys(meta).length ? meta : undefined)
+        const profileFields = buildFields(d, meta && Object.keys(meta).length ? meta : undefined)
+          .filter((f) => f.key !== 'first_name' && f.key !== 'last_name')
+        const fs: Field[] = [{ key: 'full_name', label: 'Full name', kind: 'text', maxLength: 301, help: 'Used to personalize your dashboard.' }, ...profileFields]
         setFields(fs)
         apply(d, fs)
       } catch (e) {
@@ -107,11 +114,11 @@ export default function Profile({ onSaved }: { onSaved: (p: Raw) => void }) {
   }, [apply])
 
   const changed = useMemo(
-    () => (data ? fields.filter((f) => String(form[f.key]) !== String(toForm(f, data[f.key]))) : []),
+    () => (data ? fields.filter((f) => String(form[f.key]) !== String(toForm(f, readField(f, data)))) : []),
     [fields, form, data],
   )
 
-  const filled = fields.filter((f) => f.kind === 'bool' || String(form[f.key] ?? '').trim() !== '').length
+  const filled = fields.filter((f) => f.kind === 'bool' ? typeof form[f.key] === 'boolean' : String(form[f.key] ?? '').trim() !== '').length
   const pct = fields.length ? Math.round((filled / fields.length) * 100) : 0
 
   const hRaw = data ? numFor(data, /height/i) : null
@@ -126,7 +133,13 @@ export default function Profile({ onSaved }: { onSaved: (p: Raw) => void }) {
     if (!changed.length) return
     const body: Raw = {}
     try {
-      for (const f of changed) body[f.key] = toValue(f, form[f.key])
+      for (const f of changed) {
+        if (f.key === 'full_name') {
+          const name = String(form[f.key]).trim().split(/\s+/).filter(Boolean)
+          body.first_name = name.shift() ?? ''
+          body.last_name = name.join(' ')
+        } else body[f.key] = toValue(f, form[f.key])
+      }
     } catch {
       setErrs({ [changed.find((f) => f.kind === 'json')?.key ?? '']: ['That is not valid JSON.'] })
       return
@@ -151,37 +164,47 @@ export default function Profile({ onSaved }: { onSaved: (p: Raw) => void }) {
     setMsg(null)
   }
 
-  if (loading) return <p className="dbx-loading">Loading your profile…</p>
-  if (!data) return <div className="db-alert" role="alert">{msg?.text ?? 'Could not load your profile.'}</div>
+  if (loading) return <div className="dbx-profile-loading"><span className="dbx-profile-loading-mark">MR</span><p>Loading your profile…</p></div>
+  if (!data) return <div className="db-alert dbx-profile-load-error" role="alert">{msg?.text ?? 'Could not load your profile.'}</div>
 
   const ini = initialsOf(data)
+  const fullName = [data.first_name, data.last_name].filter((v) => typeof v === 'string' && v.trim()).join(' ') || 'Your profile'
+  const username = typeof data.username === 'string' ? data.username : ''
   const set = (k: string, v: Val) => setForm({ ...form, [k]: v })
 
   return (
+    <div className="dbx-profile-page">
+      <header className="dbx-profile-intro">
+        <span>ACCOUNT SETTINGS</span>
+        <h2>Your profile, your foundation.</h2>
+        <p>Keep your details current so your training space can stay personal to you.</p>
+      </header>
     <div className="dbx-prof">
       <section className="dbx-card dbx-pcard">
-        <div className="dbx-bigav">{ini ?? <svg viewBox="0 0 24 24" width="44" height="44" fill="currentColor" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z" /></svg>}</div>
-        <h2>My profile</h2>
-        <p className="dbx-label" style={{ margin: '0 0 14px' }}>Keep these details up to date so your plans fit you.</p>
-        <Gauge pct={pct} label="Profile completeness" value={`${pct}%`} />
+        <div className="dbx-profile-identity">
+          <div className="dbx-bigav" aria-label={ini ? `Profile initials: ${ini}` : 'Profile avatar'}>{ini ?? <svg viewBox="0 0 24 24" width="44" height="44" fill="currentColor" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z" /></svg>}</div>
+          <div className="dbx-profile-name"><span>ACCOUNT PROFILE</span><h2>{fullName}</h2>{username && <small>@{username}</small>}</div>
+        </div>
+        <span className="dbx-profile-badge"><i /> Personal workspace</span>
+        <p className="dbx-label dbx-profile-copy">Your personal details help tailor your training and progress insights.</p>
+        <div className="dbx-profile-completion"><div><b>Profile completion</b><span>{pct}%</span></div><div className="dbx-profile-track" role="progressbar" aria-label="Profile completion" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><i style={{ width: `${pct}%` }} /></div><small>Adding a few details helps personalize your dashboard.</small></div>
         {bmi !== null && (
-          <div className="dbx-bmi">
-            <p className="dbx-label">Body mass index</p>
-            <div className="dbx-big sm">{bmi}</div>
+          <div className="dbx-bmi dbx-profile-bmi">
+            <div><p className="dbx-label">BMI estimate</p><div className="dbx-big sm">{bmi}</div></div>
             <small>{bmiLabel}. An estimate only, not medical advice.</small>
           </div>
         )}
       </section>
 
       <section className="dbx-card dbx-pform">
-        <div className="dbx-row"><h2>Edit profile</h2>{changed.length > 0 && <span className="dbx-chg">{changed.length} unsaved change{changed.length > 1 ? 's' : ''}</span>}</div>
+        <div className="dbx-row dbx-profile-formhead"><div><span className="dbx-form-kicker">PERSONAL DETAILS</span><h2>Edit your information</h2><p>Changes are saved to your account when you choose Save changes.</p></div>{changed.length > 0 && <span className="dbx-chg">Unsaved</span>}</div>
         <form onSubmit={save} noValidate>
           <div className="dbx-fgrid">
             {fields.map((f) => {
               const e = errs[f.key]
               const id = `pf-${f.key}`
               return (
-                <div key={f.key} className={`dbx-field${e ? ' bad' : ''}${f.kind === 'textarea' || f.kind === 'json' ? ' wide' : ''}${f.kind === 'bool' ? ' bool' : ''}`}>
+                <div key={f.key} className={`dbx-field${e ? ' bad' : ''}${f.kind === 'textarea' || f.kind === 'json' || f.key === 'full_name' ? ' wide' : ''}${f.kind === 'bool' ? ' bool' : ''}${f.key === 'full_name' ? ' dbx-field-fullname' : ''}`}>
                   {f.kind === 'bool' ? (
                     <label className="dbx-check"><input id={id} type="checkbox" checked={Boolean(form[f.key])} onChange={(ev) => set(f.key, ev.target.checked)} /><span>{f.label}</span></label>
                   ) : (
@@ -201,19 +224,21 @@ export default function Profile({ onSaved }: { onSaved: (p: Raw) => void }) {
                       )}
                     </>
                   )}
-                  {e ? e.map((m) => <span className="dbx-err" key={m}>{m}</span>) : f.help && <span className="dbx-help">{f.help}</span>}
+                  {e ? e.map((m) => <span className="dbx-err" id={`${id}-error`} key={m}>{m}</span>) : f.help && <span className="dbx-help" id={`${id}-help`}>{f.help}</span>}
                 </div>
               )
             })}
           </div>
           {!fields.length && <p className="db-empty">No editable profile fields were found.</p>}
-          {msg && <div className={msg.ok ? 'db-ok' : 'db-alert'} role="status" style={{ marginTop: 16, marginBottom: 0 }}>{msg.text}</div>}
-          <div className="dbx-actions">
+          {msg && <div className={msg.ok ? 'db-ok dbx-profile-message' : 'db-alert dbx-profile-message'} role={msg.ok ? 'status' : 'alert'} aria-live="polite">{msg.text}</div>}
+          <div className="dbx-actions dbx-profile-actions">
             <button className="dbx-save" disabled={saving || !changed.length}>{saving ? 'Saving…' : 'Save changes'}</button>
             <button type="button" className="dbx-ghost" onClick={reset} disabled={!changed.length || saving}>Reset</button>
+            <span>{changed.length ? `${changed.length} unsaved change${changed.length === 1 ? '' : 's'}` : 'No unsaved changes'}</span>
           </div>
         </form>
       </section>
+    </div>
     </div>
   )
 }

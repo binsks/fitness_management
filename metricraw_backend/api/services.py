@@ -6,20 +6,27 @@ SPLITS={2:['Full Body A','Full Body B'],3:['Full Body','Upper Body','Lower Body'
 MUSCLES={'push':['chest','shoulder','triceps'],'pull':['back','biceps'],'legs':['quadriceps','hamstring','glute','calf'],'upper':['chest','back','shoulder','biceps','triceps'],'lower':['quadriceps','hamstring','glute','calf'],'full':['chest','back','shoulder','quadriceps','hamstring','glute']}
 
 def generate_plan(user,goal):
-    days=max(2,min(goal.days_per_week,6)); profile=getattr(user,'profile',None); level=profile.experience if profile else 'beginner'; equip=(profile.equipment if profile else 'bodyweight').lower(); pool=list(Exercise.objects.filter(is_active=True,difficulty=level))
-    if equip not in ('gym','full gym','any'):
-        filtered=[e for e in pool if e.equipment.lower() in ('bodyweight',equip)]
-        if filtered: pool=filtered
+    days=max(2,min(goal.days_per_week,6)); profile=getattr(user,'profile',None); level=profile.experience if profile else 'beginner'; pool=list(Exercise.objects.filter(is_active=True,difficulty=level))
+    if goal.training_location == 'home':
+        pool=[e for e in pool if e.equipment.lower() == 'bodyweight']
     plan=WorkoutPlan.objects.create(user=user,name=f'{goal.get_goal_display()} {days}-Day Plan',goal=goal.goal,days_per_week=days,session_minutes=goal.session_minutes)
     used=set()
     for n,name in enumerate(SPLITS[days],1):
         day=WorkoutDay.objects.create(plan=plan,day_number=n,name=name); key=name.lower(); groups=[]
         for k,v in MUSCLES.items():
             if k in key: groups=v; break
-        choices=[e for e in pool if e.id not in used and (not groups or any(g in e.muscle_group.lower() for g in groups))]
-        if len(choices)<4: choices=[e for e in pool if e.id not in used]
+        matched=[e for e in pool if not groups or any(g in e.muscle_group.lower() for g in groups)]
+        # Prefer fresh, split-specific exercises. Fill sparse splits from the rest
+        # of the library, then reuse only when there are too few exercises left.
+        choices=[e for e in matched if e.id not in used]
+        if len(choices)<4:
+            choices.extend(e for e in pool if e.id not in used and e not in choices)
+        if len(choices)<4:
+            refill=matched if len(matched)>=4 else pool
+            choices.extend(e for e in refill if e not in choices)
         for order,e in enumerate(choices[:6],1):
-            used.add(e.id); WorkoutExercise.objects.create(day=day,exercise=e,order=order,sets=3,reps='8-12' if goal.goal in ('muscle_gain','strength') else '10-15',rest_seconds=90 if goal.goal=='strength' else 60)
+            used.add(e.id)
+            WorkoutExercise.objects.create(day=day,exercise=e,order=order,sets=3,reps='8-12' if goal.goal in ('muscle_gain','strength') else '10-15',rest_seconds=90 if goal.goal=='strength' else 60)
     return plan
 
 def ai_reply(user,message,history):
@@ -28,7 +35,8 @@ def ai_reply(user,message,history):
     exp = getattr(profile,'experience','beginner')
     eq = getattr(profile,'equipment','bodyweight')
     sys_prompt = (
-        f"You are MetricRaw AI Coach, an expert fitness trainer and nutrition advisor. "
+        f"Your name is Guts. You are an expert fitness trainer and nutrition advisor. "
+        f"When introducing yourself or asked your name, identify as Guts; never call yourself MetricRaw AI Coach. "
         f"Provide concise, encouraging, and science-backed fitness guidance. "
         f"Athlete Profile: Fitness Goal: {g}, Experience Level: {exp}, Available Equipment: {eq}. "
         f"Format key takeaways clearly. Do not prescribe medical treatments."

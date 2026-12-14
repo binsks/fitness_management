@@ -78,7 +78,7 @@ export default function ProductPage() {
 
   return (
     <StoreShell c={c} onOrdered={load} extra={[{ id: 'add', label: `Add ${p.name} to my cart`, run: () => { void add() } }]}>
-      <main className="st-main">
+      <main className="st-main st-product-main">
         <nav className="st-crumb" aria-label="Breadcrumb">
           <Link to="/store">Store</Link> / {p.category_name ? <>{p.category_name} / </> : null}<span>{p.name}</span>
         </nav>

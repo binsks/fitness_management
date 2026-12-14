@@ -2,7 +2,7 @@
 
 // Backend address. Override with VITE_API_URL in a .env file if needed.
 export const API_URL =
-  (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://127.0.0.1:8000'
+  (import.meta.env.VITE_API_URL as string | undefined) ?? `${window.location.protocol}//${window.location.host}`
 
 export type FieldErrors = Record<string, string[]>
 export type Tokens = { access: string; refresh: string }

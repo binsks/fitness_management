@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError, api } from '../api'
 import type { FieldErrors } from '../api'
-import { Gauge } from './charts'
 import { errText } from './util'
 
 type Raw = Record<string, unknown>

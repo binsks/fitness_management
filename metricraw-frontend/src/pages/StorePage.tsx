@@ -131,7 +131,11 @@ export default function StorePage() {
   )
 
   return (
-    <StoreShell c={c} hero={hero} extra={extra} onOrdered={async () => { await Promise.all([loadOrders(), loadProducts()]) }}>
+    <StoreShell c={c} hero={hero} extra={extra} onOrdered={async () => {
+      const requestId = ++productRequest.current
+      setLoading(true)
+      await Promise.all([loadOrders(), loadProducts(requestId)])
+    }}>
       <main className="st-main">
         <section className="st-benefits" aria-label="Store features">
           <div><i aria-hidden="true">✦</i><span><b>Training essentials</b><small>Gear for every kind of session</small></span></div>
